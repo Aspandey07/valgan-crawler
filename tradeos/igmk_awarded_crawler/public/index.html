@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPMCIL Awarded Tenders Hub (IGMK, SPM, ISP & Sisters)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0f172a; }
+        .gradient-spmcil { background: linear-gradient(135deg, #0b1329 0%, #1e293b 50%, #78350f 100%); }
+        .unit-pill-active { background-color: #f59e0b; color: #ffffff; border-color: #f59e0b; }
+    </style>
+</head>
+<body class="text-slate-100 antialiased min-h-screen flex flex-col bg-slate-900">
+
+    <!-- Top Header -->
+    <header class="gradient-spmcil text-white shadow-2xl border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+            <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                <div class="flex items-center space-x-4">
+                    <div class="w-12 h-12 bg-amber-500/20 backdrop-blur rounded-xl flex items-center justify-center border border-amber-500/40 shadow-inner">
+                        <i class="fa-solid fa-building-columns text-amber-400 text-2xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h1 class="text-2xl font-extrabold tracking-tight text-white">SPMCIL Awarded Tenders Hub</h1>
+                            <span class="bg-amber-500/20 text-amber-300 text-xs px-2.5 py-0.5 rounded-full font-semibold border border-amber-500/30">
+                                Govt of India • CVC Disclosures
+                            </span>
+                        </div>
+                        <p class="text-slate-300 text-xs mt-0.5">
+                            Automated Human-Method Crawler • IGM Kolkata • SPM Narmadapuram • ISP Nashik • Zero Captcha • Zero Login
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <!-- Unit Selector for Crawler -->
+                    <select id="crawlUnitSelect" class="bg-slate-800 text-slate-200 border border-slate-700 text-xs rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                        <option value="igmk">Unit: IGM Kolkata</option>
+                        <option value="spmnarmadapuram">Unit: SPM Narmadapuram</option>
+                        <option value="ispnashik">Unit: ISP Nashik</option>
+                        <option value="bnpdewas">Unit: BNP Dewas</option>
+                        <option value="cnpnashik">Unit: CNP Nashik</option>
+                        <option value="igmmumbai">Unit: IGM Mumbai</option>
+                        <option value="igmhyderabad">Unit: IGM Hyderabad</option>
+                        <option value="hudco">Govt Org: HUDCO India</option>
+                        <option value="hartron">State Org: HARTRON Haryana</option>
+                    </select>
+
+                    <button onclick="triggerCrawl()" id="btnCrawl" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-4 py-2.5 rounded-lg shadow-md transition flex items-center space-x-2 text-xs border border-amber-400/40">
+                        <i class="fa-solid fa-play" id="crawlIcon"></i>
+                        <span id="crawlText">Run Crawler</span>
+                    </button>
+
+                    <a href="/api/export/csv" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium px-3.5 py-2.5 rounded-lg transition flex items-center space-x-2 text-xs border border-slate-700">
+                        <i class="fa-solid fa-file-csv text-emerald-400"></i>
+                        <span>Export CSV</span>
+                    </a>
+
+                    <a href="http://localhost:5050" target="_blank" class="bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 font-medium px-3 py-2.5 rounded-lg transition flex items-center space-x-1.5 text-xs border border-indigo-500/30">
+                        <i class="fa-solid fa-gauge-high"></i>
+                        <span>Unified Hub (5050)</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Unit Pills Filter Bar -->
+            <div class="mt-5 pt-4 border-t border-slate-800 flex items-center gap-2 overflow-x-auto pb-1 text-xs" id="unitPillsContainer">
+                <button onclick="setUnitFilter('all')" id="pill-all" class="px-3.5 py-1.5 rounded-lg font-bold border transition whitespace-nowrap bg-amber-500 text-white border-amber-500 shadow-sm">
+                    🏛️ All SPMCIL Units (<span id="pillCount-all">0</span>)
+                </button>
+                <button onclick="setUnitFilter('igmk')" id="pill-igmk" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    🪙 IGM Kolkata (<span id="pillCount-igmk">0</span>)
+                </button>
+                <button onclick="setUnitFilter('spmnarmadapuram')" id="pill-spmnarmadapuram" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    📜 SPM Narmadapuram (<span id="pillCount-spmnarmadapuram">0</span>)
+                </button>
+                <button onclick="setUnitFilter('ispnashik')" id="pill-ispnashik" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    🖨️ ISP Nashik (<span id="pillCount-ispnashik">0</span>)
+                </button>
+                <button onclick="setUnitFilter('bnpdewas')" id="pill-bnpdewas" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    💵 BNP Dewas (<span id="pillCount-bnpdewas">0</span>)
+                </button>
+                <button onclick="setUnitFilter('cnpnashik')" id="pill-cnpnashik" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    🏦 CNP Nashik (<span id="pillCount-cnpnashik">0</span>)
+                </button>
+                <button onclick="setUnitFilter('igmmumbai')" id="pill-igmmumbai" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    ⚓ IGM Mumbai (<span id="pillCount-igmmumbai">0</span>)
+                </button>
+                <button onclick="setUnitFilter('igmhyderabad')" id="pill-igmhyderabad" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    💎 IGM Hyderabad (<span id="pillCount-igmhyderabad">0</span>)
+                </button>
+                <button onclick="setUnitFilter('hudco')" id="pill-hudco" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    🏢 HUDCO India (<span id="pillCount-hudco">0</span>)
+                </button>
+                <button onclick="setUnitFilter('hartron')" id="pill-hartron" class="px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap">
+                    🌾 HARTRON Haryana (<span id="pillCount-hartron">0</span>)
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-slate-800/80 backdrop-blur p-5 rounded-xl border border-slate-700 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400" id="cardUnitTitle">Awarded Contracts (All Units)</p>
+                    <h3 class="text-3xl font-black text-amber-400 mt-1" id="statCount">0</h3>
+                    <p class="text-xs text-slate-400 mt-1">Disclosed under CVC Guidelines</p>
+                </div>
+                <div class="w-12 h-12 bg-amber-500/10 text-amber-400 border border-amber-500/20 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-file-invoice"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-800/80 backdrop-blur p-5 rounded-xl border border-slate-700 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Contract Value</p>
+                    <h3 class="text-3xl font-black text-emerald-400 mt-1" id="statValue">₹ 0</h3>
+                    <p class="text-xs text-slate-400 mt-1">Cumulative: <span id="statCrores" class="font-bold text-emerald-300">0.00 Cr</span></p>
+                </div>
+                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-indian-rupee-sign"></i>
+                </div>
+            </div>
+
+            <div class="bg-slate-800/80 backdrop-blur p-5 rounded-xl border border-slate-700 shadow-sm flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Top Contractor</p>
+                    <h3 class="text-sm font-bold text-slate-100 mt-1 truncate max-w-[200px]" id="statTopContractor">-</h3>
+                    <p class="text-xs text-slate-400 mt-1" id="statTopWins">Highest contract volume</p>
+                </div>
+                <div class="w-12 h-12 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-xl flex items-center justify-center text-xl">
+                    <i class="fa-solid fa-trophy"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="bg-slate-800/80 backdrop-blur p-4 rounded-xl border border-slate-700 shadow-sm flex flex-col md:flex-row gap-3 items-center justify-between">
+            <div class="relative w-full md:w-96">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3.5 text-slate-400 text-sm"></i>
+                <input type="text" id="searchInput" oninput="debounceSearch()" placeholder="Search Tender No, Contractor, Work..." class="w-full pl-10 pr-4 py-2 bg-slate-900 border border-slate-700 rounded-lg text-sm text-slate-100 focus:ring-2 focus:ring-amber-500 focus:outline-none placeholder-slate-500">
+            </div>
+            <div class="flex items-center gap-3 w-full md:w-auto">
+                <select id="sortSelect" onchange="loadTenders()" class="border border-slate-700 rounded-lg text-xs px-3 py-2 bg-slate-900 text-slate-200 focus:outline-none">
+                    <option value="date_desc">Latest Award Date</option>
+                    <option value="value_desc">Highest Value (₹)</option>
+                    <option value="value_asc">Lowest Value (₹)</option>
+                </select>
+                <button onclick="loadTenders()" class="px-3.5 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg text-xs font-medium transition flex items-center space-x-1.5 border border-slate-600">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="bg-slate-800/90 rounded-xl border border-slate-700 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs border-collapse">
+                    <thead class="bg-slate-900/80 border-b border-slate-700 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        <tr>
+                            <th class="py-3.5 px-4">Tender No & Date</th>
+                            <th class="py-3.5 px-4">Unit / Organisation</th>
+                            <th class="py-3.5 px-4">Work / Item Nature</th>
+                            <th class="py-3.5 px-4">Awarded Contractor (Winner)</th>
+                            <th class="py-3.5 px-4 text-right">Contract Value (₹)</th>
+                            <th class="py-3.5 px-4">Bidding & Mode</th>
+                            <th class="py-3.5 px-4 text-center">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tenderTableBody" class="divide-y divide-slate-700/60">
+                        <!-- Loaded dynamically -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal for Detailed Inspection -->
+    <div id="detailModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto border border-slate-700 text-slate-100" id="modalContent">
+            <!-- Modal Body filled via JS -->
+        </div>
+    </div>
+
+    <script>
+        let debounceTimer;
+        let selectedUnit = 'all';
+        let globalStats = null;
+
+        function debounceSearch() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(loadTenders, 300);
+        }
+
+        function setUnitFilter(unit) {
+            selectedUnit = unit;
+            // Update pill styling
+            const pills = ['all', 'igmk', 'spmnarmadapuram', 'ispnashik', 'bnpdewas', 'cnpnashik', 'igmmumbai', 'igmhyderabad', 'hudco', 'hartron'];
+            pills.forEach(p => {
+                const el = document.getElementById(`pill-${p}`);
+                if (!el) return;
+                if (p === unit) {
+                    el.className = 'px-3.5 py-1.5 rounded-lg font-bold border transition whitespace-nowrap bg-amber-500 text-white border-amber-500 shadow-sm';
+                } else {
+                    el.className = 'px-3.5 py-1.5 rounded-lg font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition whitespace-nowrap';
+                }
+            });
+
+            // Also synchronize crawler select dropdown
+            if (unit !== 'all') {
+                const sel = document.getElementById('crawlUnitSelect');
+                if (sel) sel.value = unit;
+            }
+
+            updateKpiForUnit();
+            loadTenders();
+        }
+
+        function updateKpiForUnit() {
+            if (!globalStats || !globalStats.unit_stats) return;
+            const uStat = globalStats.unit_stats[selectedUnit] || globalStats.unit_stats.all;
+            document.getElementById('statCount').innerText = uStat.count.toLocaleString();
+            document.getElementById('statValue').innerText = uStat.formatted;
+            document.getElementById('statCrores').innerText = uStat.crores + ' Cr';
+            document.getElementById('cardUnitTitle').innerText = selectedUnit === 'all' ? 'Awarded Contracts (All SPMCIL)' : `Awarded Contracts (${uStat.name})`;
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/stats');
+                const data = await res.json();
+                globalStats = data;
+
+                if (data.unit_stats) {
+                    Object.keys(data.unit_stats).forEach(k => {
+                        const countEl = document.getElementById(`pillCount-${k}`);
+                        if (countEl) countEl.innerText = data.unit_stats[k].count;
+                    });
+                }
+
+                updateKpiForUnit();
+
+                if (data.top_contractors && data.top_contractors.length > 0) {
+                    document.getElementById('statTopContractor').innerText = data.top_contractors[0].name;
+                    document.getElementById('statTopWins').innerText = `${data.top_contractors[0].count} awarded contracts`;
+                }
+            } catch(e) {
+                console.error('Stats error:', e);
+            }
+        }
+
+        function getUnitBadge(t) {
+            const u = (t.unit_id || '').toLowerCase();
+            const short = t.unit_short_name || 'SPMCIL';
+            if (u === 'spmnarmadapuram') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-950 text-sky-300 border border-sky-800"><i class="fa-solid fa-scroll text-[9px]"></i>${short}</span>`;
+            } else if (u === 'ispnashik') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-950 text-purple-300 border border-purple-800"><i class="fa-solid fa-print text-[9px]"></i>${short}</span>`;
+            } else if (u === 'bnpdewas') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800"><i class="fa-solid fa-money-bill-wave text-[9px]"></i>${short}</span>`;
+            } else if (u === 'cnpnashik') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-indigo-950 text-indigo-300 border border-indigo-800"><i class="fa-solid fa-building-columns text-[9px]"></i>${short}</span>`;
+            } else if (u === 'hudco') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-950 text-blue-300 border border-blue-800"><i class="fa-solid fa-city text-[9px]"></i>${short}</span>`;
+            } else if (u === 'hartron') {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800"><i class="fa-solid fa-microchip text-[9px]"></i>${short}</span>`;
+            } else {
+                return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-950 text-amber-300 border border-amber-800"><i class="fa-solid fa-coins text-[9px]"></i>${short}</span>`;
+            }
+        }
+
+        async function loadTenders() {
+            const search = document.getElementById('searchInput').value;
+            const sort = document.getElementById('sortSelect').value;
+            const tbody = document.getElementById('tenderTableBody');
+            tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading SPMCIL awarded tenders...</td></tr>';
+
+            try {
+                const res = await fetch(`/api/tenders?search=${encodeURIComponent(search)}&sortBy=${sort}&unit=${encodeURIComponent(selectedUnit)}&limit=100`);
+                const data = await res.json();
+                const items = data.items || [];
+
+                if (items.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">No tenders found for ${selectedUnit.toUpperCase()}. Click "Run Crawler" to fetch.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = items.map(t => {
+                    const price = t.contract_value_formatted || ('₹ ' + Number(t.contract_value_numeric || 0).toLocaleString('en-IN'));
+                    const json = encodeURIComponent(JSON.stringify(t));
+                    const unitBadge = getUnitBadge(t);
+
+                    return `
+                        <tr class="hover:bg-slate-800/60 transition border-b border-slate-700/50">
+                            <td class="py-3 px-4 font-mono">
+                                <span class="font-bold text-amber-400 block text-xs truncate max-w-[200px]" title="${t.tender_no}">${t.tender_no}</span>
+                                <span class="text-[11px] text-slate-400"><i class="fa-regular fa-calendar text-[10px] mr-1"></i>${t.award_date || t.contract_date || '-'}</span>
+                            </td>
+                            <td class="py-3 px-4 whitespace-nowrap">
+                                ${unitBadge}
+                            </td>
+                            <td class="py-3 px-4 max-w-[260px]">
+                                <p class="font-medium text-slate-200 line-clamp-2 text-xs" title="${t.title || t.item_nature}">${t.title || t.item_nature}</p>
+                            </td>
+                            <td class="py-3 px-4 max-w-[220px]">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-700">
+                                    <i class="fa-solid fa-circle-check text-[10px] text-emerald-400"></i>
+                                    <span class="truncate" title="${t.contractor_name}">${t.contractor_name || 'Not Disclosed'}</span>
+                                </span>
+                            </td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-emerald-400 text-sm whitespace-nowrap">
+                                ${price}
+                            </td>
+                            <td class="py-3 px-4 text-xs text-slate-400">
+                                <span class="block text-slate-300">${t.bidding_type || '2 Bid'}</span>
+                                <span class="text-[10px] text-slate-400 font-mono">Mode: ${t.mode_of_enquiry || 'GEM'}</span>
+                            </td>
+                            <td class="py-3 px-4 text-center whitespace-nowrap">
+                                <button onclick="openModal('${json}')" class="px-2.5 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-medium rounded-lg text-xs transition border border-amber-500/40">
+                                    <i class="fa-solid fa-eye mr-1"></i>Details
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            } catch(e) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-rose-400">Error loading tenders: ${e.message}</td></tr>`;
+            }
+        }
+
+        function openModal(rawJson) {
+            const t = JSON.parse(decodeURIComponent(rawJson));
+            const c = document.getElementById('modalContent');
+            c.innerHTML = `
+                <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                    <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <i class="fa-solid fa-file-contract text-amber-400"></i>
+                        <span>Awarded Tender Full Disclosure</span>
+                    </h3>
+                    <button onclick="document.getElementById('detailModal').classList.add('hidden')" class="text-slate-400 hover:text-white text-2xl leading-none">&times;</button>
+                </div>
+
+                <!-- Winner Card -->
+                <div class="bg-amber-950/40 p-4 rounded-xl border border-amber-800/50 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400 bg-amber-900/60 px-2 py-0.5 rounded border border-amber-700/50">Awarded Winner (Contractor)</span>
+                        <h4 class="text-lg font-extrabold text-white mt-1">${t.contractor_name || 'Not Disclosed'}</h4>
+                        <p class="text-xs text-slate-400 mt-0.5">Contract / GeM Order No: <span class="font-mono text-slate-200 font-semibold">${t.contract_no || '-'}</span></p>
+                    </div>
+                    <div class="sm:text-right">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Final Contract Value</span>
+                        <div class="text-2xl font-black text-emerald-400 font-mono">${t.contract_value_formatted || t.contract_value}</div>
+                        <span class="text-[11px] text-slate-400">Awarded to Lowest (L1): <strong class="${t.awarded_to_lowest === 'Yes' ? 'text-emerald-400' : 'text-amber-400'}">${t.awarded_to_lowest || 'Yes'}</strong></span>
+                    </div>
+                </div>
+
+                <!-- Tender Item / Nature of Work -->
+                <div class="bg-slate-800/70 p-3.5 rounded-xl border border-slate-700">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Item / Nature of Work / Procurement Title:</span>
+                    <p class="text-xs text-slate-200 leading-relaxed font-medium">${t.title || t.item_nature || 'N/A'}</p>
+                </div>
+
+                <!-- 4 Detail Grid Sections -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <!-- Section 1: Procurement & Authority -->
+                    <div class="bg-slate-800/90 p-3 rounded-lg border border-slate-700 space-y-1.5">
+                        <h5 class="font-bold text-amber-400 border-b border-slate-700 pb-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-building-columns text-[11px]"></i> Authority & Bidding Mode
+                        </h5>
+                        <p><strong class="text-slate-400">Tender No:</strong> <span class="font-mono text-slate-200">${t.tender_no || '-'}</span></p>
+                        <p><strong class="text-slate-400">SPMCIL Unit:</strong> <span class="text-amber-300">${t.unit_name || t.unit_short_name || 'SPMCIL'}</span></p>
+                        <p><strong class="text-slate-400">Enquiry Mode:</strong> <span class="font-mono text-slate-200">${t.mode_of_enquiry || 'GEM / Open'}</span></p>
+                        <p><strong class="text-slate-400">Bidding Type:</strong> <span class="text-slate-200">${t.bidding_type || '2 Bid'}</span></p>
+                    </div>
+
+                    <!-- Section 2: Competition & Bids -->
+                    <div class="bg-slate-800/90 p-3 rounded-lg border border-slate-700 space-y-1.5">
+                        <h5 class="font-bold text-sky-400 border-b border-slate-700 pb-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-users text-[11px]"></i> Bidding Competition
+                        </h5>
+                        <p><strong class="text-slate-400">Total Bids Received:</strong> <span class="font-mono font-bold text-white">${t.tenders_received || '-'}</span></p>
+                        <p><strong class="text-slate-400">Qualified Parties Count:</strong> <span class="font-mono font-bold text-emerald-400">${t.parties_qualified_count || (t.qualified_parties ? t.qualified_parties.split('\n').length : '-')}</span></p>
+                        <p><strong class="text-slate-400">Disqualified Parties Count:</strong> <span class="font-mono font-bold text-rose-400">${t.parties_disqualified_count || (t.disqualified_parties && t.disqualified_parties !== 'NIL' ? t.disqualified_parties.split('\n').length : '0')}</span></p>
+                        <p><strong class="text-slate-400">L1 Compliance:</strong> <span class="font-semibold text-emerald-400">${t.awarded_to_lowest || 'Yes'}</span></p>
+                    </div>
+
+                    <!-- Section 3: Timeline & Dates -->
+                    <div class="bg-slate-800/90 p-3 rounded-lg border border-slate-700 space-y-1.5">
+                        <h5 class="font-bold text-emerald-400 border-b border-slate-700 pb-1 flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar-check text-[11px]"></i> Key Dates & Timeline
+                        </h5>
+                        <p><strong class="text-slate-400">NIT Publication Date:</strong> <span class="font-mono text-slate-200">${t.nit_date || t.publication_date || '-'}</span></p>
+                        <p><strong class="text-slate-400">Last Date of Receipt:</strong> <span class="font-mono text-slate-200">${t.last_date || '-'}</span></p>
+                        <p><strong class="text-slate-400">Contract Award Date:</strong> <span class="font-mono text-slate-200">${t.award_date || t.contract_date || '-'}</span></p>
+                        <p><strong class="text-slate-400">Award Uploaded Date:</strong> <span class="font-mono text-slate-200">${t.award_upload_date || '-'}</span></p>
+                    </div>
+
+                    <!-- Section 4: Execution & Delivery -->
+                    <div class="bg-slate-800/90 p-3 rounded-lg border border-slate-700 space-y-1.5">
+                        <h5 class="font-bold text-purple-400 border-b border-slate-700 pb-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-truck-fast text-[11px]"></i> Execution & Milestones
+                        </h5>
+                        <p><strong class="text-slate-400">Contract Date:</strong> <span class="font-mono text-slate-200">${t.contract_date || '-'}</span></p>
+                        <p><strong class="text-slate-400">Actual Start Date:</strong> <span class="font-mono text-slate-200">${t.actual_start_date || '-'}</span></p>
+                        <p><strong class="text-slate-400">Scheduled Completion:</strong> <span class="font-mono text-slate-200">${t.scheduled_completion_date || '-'}</span></p>
+                        <p><strong class="text-slate-400">Actual Completion:</strong> <span class="font-mono text-slate-200">${t.actual_completion_date || 'In Progress'}</span></p>
+                    </div>
+                </div>
+
+                <!-- Bidders Detail Lists -->
+                <div class="space-y-2 text-xs">
+                    <div class="bg-emerald-950/30 p-3.5 rounded-lg border border-emerald-800/50">
+                        <div class="flex items-center justify-between mb-1">
+                            <strong class="text-emerald-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check text-xs"></i> Qualified Parties After Technical Evaluation:
+                            </strong>
+                            <span class="text-[10px] bg-emerald-900/60 text-emerald-300 px-2 py-0.5 rounded font-mono">Shortlisted Bidders</span>
+                        </div>
+                        <p class="whitespace-pre-line text-slate-200 font-mono text-[11px] leading-relaxed">${t.qualified_parties || 'Direct / Single qualification'}</p>
+                    </div>
+
+                    ${t.disqualified_parties && t.disqualified_parties !== 'NIL' && t.disqualified_parties.trim().length > 0 ? `
+                    <div class="bg-rose-950/30 p-3.5 rounded-lg border border-rose-800/50">
+                        <div class="flex items-center justify-between mb-1">
+                            <strong class="text-rose-400 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-xmark text-xs"></i> Disqualified Parties After Technical Evaluation:
+                            </strong>
+                            <span class="text-[10px] bg-rose-900/60 text-rose-300 px-2 py-0.5 rounded font-mono">Rejected Bidders</span>
+                        </div>
+                        <p class="whitespace-pre-line text-slate-300 font-mono text-[11px] leading-relaxed">${t.disqualified_parties}</p>
+                    </div>` : ''}
+
+                    ${t.delay_reasons && t.delay_reasons.trim().length > 0 ? `
+                    <div class="bg-amber-950/30 p-3 rounded-lg border border-amber-800/50">
+                        <strong class="text-amber-400 block mb-1">Reasons for Delay (if any):</strong>
+                        <p class="text-slate-300 text-xs">${t.delay_reasons}</p>
+                    </div>` : ''}
+
+                    ${t.remarks && t.remarks !== 'NA' && t.remarks.trim().length > 0 ? `
+                    <div class="bg-slate-800 p-3 rounded-lg border border-slate-700">
+                        <strong class="text-slate-400 block mb-1">Official Remarks:</strong>
+                        <p class="text-slate-300 text-xs">${t.remarks}</p>
+                    </div>` : ''}
+                </div>
+
+                <!-- Footer Actions -->
+                <div class="flex justify-between items-center pt-3 border-t border-slate-800">
+                    ${t.detail_url ? `<a href="${t.detail_url}" target="_blank" class="text-xs text-sky-400 hover:text-sky-300 underline font-medium flex items-center gap-1.5"><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i> View Official SPMCIL Government Notice &rarr;</a>` : '<span></span>'}
+                    <button onclick="document.getElementById('detailModal').classList.add('hidden')" class="px-5 py-2 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs font-semibold border border-slate-700 transition">Close</button>
+                </div>
+            `;
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        async function triggerCrawl() {
+            const unitSelect = document.getElementById('crawlUnitSelect');
+            const targetUnit = unitSelect ? unitSelect.value : selectedUnit;
+            const btn = document.getElementById('btnCrawl');
+            const text = document.getElementById('crawlText');
+            const icon = document.getElementById('crawlIcon');
+            text.innerText = `Crawling ${targetUnit.toUpperCase()}...`;
+            icon.className = 'fa-solid fa-spinner fa-spin';
+
+            try {
+                await fetch('/api/crawl/trigger', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ unit: targetUnit, limit: 50 })
+                });
+                setTimeout(() => {
+                    text.innerText = 'Run Crawler';
+                    icon.className = 'fa-solid fa-play';
+                    loadStats();
+                    loadTenders();
+                }, 4000);
+            } catch(e) {
+                alert('Error starting crawler: ' + e.message);
+                text.innerText = 'Run Crawler';
+                icon.className = 'fa-solid fa-play';
+            }
+        }
+
+        loadStats();
+        loadTenders();
+    </script>
+</body>
+</html>

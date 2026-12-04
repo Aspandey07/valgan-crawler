@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supplier Quote Portal</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #10b981;
+            --danger: #ef4444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 2rem 1rem;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+            background: var(--surface);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: white;
+            margin-bottom: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .rfq-details {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 1.25rem;
+            border-radius: 8px;
+            margin-bottom: 1.5rem;
+        }
+
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        .detail-label {
+            color: var(--text-muted);
+        }
+
+        .detail-value {
+            color: #cbd5e1;
+            font-weight: 500;
+        }
+
+        .badge {
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .badge-pending { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+        .badge-viewed { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
+        .badge-responded { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+        }
+
+        .items-table th {
+            text-align: left;
+            padding: 10px;
+            color: var(--primary);
+            border-bottom: 2px solid rgba(255,255,255,0.05);
+            font-weight: 600;
+        }
+
+        .items-table td {
+            padding: 12px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+        }
+
+        .price-input {
+            width: 120px;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 6px 10px;
+            border-radius: 4px;
+            outline: none;
+            text-align: right;
+            transition: border-color 0.2s;
+        }
+        .price-input:focus {
+            border-color: var(--primary);
+        }
+
+        .form-group {
+            margin-bottom: 1.25rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .form-input {
+            width: 100%;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            padding: 0.75rem 1rem;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-input:focus {
+            border-color: var(--primary);
+        }
+
+        .action-btn {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.8rem;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .action-btn:hover {
+            background: var(--primary-dark);
+        }
+
+        .accept-banner {
+            background: rgba(99, 102, 241, 0.1);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            border-radius: 8px;
+            padding: 1.25rem;
+            text-align: center;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="portal-container">
+        <div style="text-align: center; color: var(--text-muted); padding: 2rem;">
+            Loading portal invitation details...
+        </div>
+    </div>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const token = urlParams.get('token');
+
+        if (!token) {
+            document.getElementById('portal-container').innerHTML = `
+                <div style="text-align: center; color: var(--danger); font-weight: bold; padding: 2rem;">
+                    Invalid or missing security token link.
+                </div>
+            `;
+        } else {
+            loadPortalData();
+        }
+
+        async function loadPortalData() {
+            try {
+                const res = await fetch(`/api/v1/supplier/rfqs/${token}`);
+                const data = await res.json();
+
+                if (!res.ok) {
+                    document.getElementById('portal-container').innerHTML = `
+                        <div style="text-align: center; color: var(--danger); font-weight: bold; padding: 2rem;">
+                            Failed to load supplier request details.
+                        </div>
+                    `;
+                    return;
+                }
+
+                renderPortal(data);
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function renderPortal(data) {
+            const invite = data.invitation;
+            const rfq = data.rfq;
+            const deadlineDate = rfq.deadline ? new Date(rfq.deadline).toLocaleString() : 'No Deadline';
+
+            let badgeClass = 'badge-pending';
+            if (invite.status === 'Viewed') badgeClass = 'badge-viewed';
+            if (invite.status === 'Responded') badgeClass = 'badge-responded';
+
+            let html = `
+                <h2>
+                    <span>RFQ Supplier Invitation</span>
+                    <span class="badge ${badgeClass}">${invite.status}</span>
+                </h2>
+                
+                <div class="rfq-details">
+                    <div class="detail-row">
+                        <span class="detail-label">Project Name:</span>
+                        <span class="detail-value" style="color: white; font-weight: 600;">${rfq.project_name}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Location:</span>
+                        <span class="detail-value">${rfq.location}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Response Deadline:</span>
+                        <span class="detail-value" style="color: var(--danger);">${deadlineDate}</span>
+                    </div>
+                    <div class="detail-row">
+                        <span class="detail-label">Notes from Project Owner:</span>
+                        <span class="detail-value">${rfq.notes || 'None'}</span>
+                    </div>
+                </div>
+            `;
+
+            if (invite.status === 'Viewed' || invite.status === 'Sent') {
+                html += `
+                    <div class="accept-banner" id="accept-banner">
+                        <p style="font-size:0.85rem; color:#cbd5e1; margin-bottom:12px;">Please accept the invitation to state your capability to supply.</p>
+                        <button onclick="acceptInvitation()" class="action-btn" style="background:#10b981; padding: 8px 16px; font-size:0.85rem; width:auto; border-radius:4px;">Acknowledge & Accept</button>
+                    </div>
+                `;
+            }
+
+            html += `
+                <h3 style="color:white; font-size:1.1rem; margin-bottom:0.75rem;">Price Quotation matrix</h3>
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th>Item details</th>
+                            <th style="text-align:right;">Quoted Unit Price (INR)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            rfq.items.forEach(item => {
+                const existingQuoteItem = data.quote ? data.quote.quote_items.find(qi => qi.rfq_item_id === item.id) : null;
+                const priceValue = existingQuoteItem ? existingQuoteItem.unit_price : '';
+                html += `
+                    <tr>
+                        <td>
+                            <strong style="color:white;">${item.product}</strong>
+                            <div style="font-size:0.75rem; color:var(--text-muted); margin-top:2px;">Requested: ${item.quantity} ${item.unit || ''}</div>
+                        </td>
+                        <td style="text-align:right;">
+                            <input type="number" class="price-input" data-item-id="${item.id}" placeholder="0.00" value="${priceValue}" min="0.01" step="0.01" required>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            html += `
+                    </tbody>
+                </table>
+
+                <div class="form-group">
+                    <label>Delivery Timeline (in Days)</label>
+                    <input type="number" id="delivery-days" class="form-input" placeholder="e.g. 5" value="${data.quote ? data.quote.delivery_days : ''}" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Additional Notes / Terms</label>
+                    <textarea id="quote-notes" class="form-input" rows="3" placeholder="Pricing is valid for 30 days...">${data.quote ? data.quote.notes || '' : ''}</textarea>
+                </div>
+
+                <button class="action-btn" onclick="submitSupplierQuote()">Submit Quotation</button>
+            `;
+
+            document.getElementById('portal-container').innerHTML = html;
+        }
+
+        async function acceptInvitation() {
+            try {
+                const res = await fetch(`/api/v1/supplier/rfqs/${token}/accept`, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (res.ok) {
+                    alert('RFQ invitation accepted successfully!');
+                    loadPortalData();
+                } else {
+                    alert('Failed to accept RFQ.');
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        async function submitSupplierQuote() {
+            const inputs = document.querySelectorAll('.price-input');
+            const items = [];
+            let isValid = true;
+
+            inputs.forEach(input => {
+                const price = parseFloat(input.value);
+                if (isNaN(price) || price <= 0) {
+                    isValid = false;
+                }
+                items.push({
+                    rfq_item_id: parseInt(input.getAttribute('data-item-id')),
+                    unit_price: price
+                });
+            });
+
+            const deliveryDays = parseInt(document.getElementById('delivery-days').value);
+            if (isNaN(deliveryDays) || deliveryDays <= 0) {
+                isValid = false;
+            }
+
+            if (!isValid) {
+                alert('Please enter valid prices and delivery timeline.');
+                return;
+            }
+
+            const body = {
+                delivery_days: deliveryDays,
+                notes: document.getElementById('quote-notes').value,
+                attachments: [],
+                items: items
+            };
+
+            try {
+                const res = await fetch(`/api/v1/supplier/rfqs/${token}/quote`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(body)
+                });
+                if (res.ok) {
+                    alert('Quotation submitted successfully!');
+                    loadPortalData();
+                } else {
+                    const data = await res.json();
+                    alert('Submission failed: ' + (data.error || 'Unknown error'));
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+</html>

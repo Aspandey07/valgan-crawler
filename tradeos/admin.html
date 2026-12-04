@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradeOS Admin Console</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen">
+
+    <div id="adminLoginView" class="min-h-screen flex items-center justify-center p-4 bg-slate-950">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl border border-slate-200 space-y-6">
+            <div class="flex items-center space-x-3">
+                <div class="w-11 h-11 rounded-xl bg-slate-900 text-amber-400 flex items-center justify-center text-lg font-black">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-black text-slate-900 tracking-tight">TradeOS Admin Console</h1>
+                    <p class="text-xs text-slate-500">Restricted Platform Control Center</p>
+                </div>
+            </div>
+
+            <div id="loginError" class="hidden bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold px-3.5 py-2.5 rounded-xl"></div>
+
+            <form onsubmit="adminLogin(event)" class="space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Admin Email</label>
+                    <input type="email" id="adminEmail" value="admin@tradeos.in" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:border-slate-900">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Password</label>
+                    <input type="password" id="adminPassword" placeholder="Enter admin password" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-medium focus:outline-none focus:border-slate-900">
+                </div>
+                <button type="submit" class="w-full py-3 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-xl text-sm transition shadow-lg">
+                    Sign In to Admin Panel
+                </button>
+            </form>
+
+            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <a href="/" class="hover:text-slate-900 font-semibold"><i class="fa-solid fa-arrow-left mr-1"></i> Back to Portal</a>
+                <span class="font-mono text-[11px]">Default: admin@tradeos.in</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminDashboardView" class="hidden min-h-screen flex flex-col lg:flex-row">
+        <aside class="w-full lg:w-64 bg-slate-950 text-slate-300 flex flex-col justify-between shrink-0 border-r border-slate-800">
+            <div>
+                <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black">
+                            <i class="fa-solid fa-sliders"></i>
+                        </div>
+                        <div>
+                            <div class="text-sm font-black text-white">TradeOS Admin</div>
+                            <div class="text-[10px] text-slate-400">Master Control</div>
+                        </div>
+                    </div>
+                </div>
+                <nav class="p-3 space-y-1 text-xs font-bold">
+                    <button onclick="switchAdminTab('overview')" id="nav-overview" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-white/10 text-white flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-chart-pie w-4 text-cyan-400"></i>
+                        <span>Overview &amp; Revenue</span>
+                    </button>
+                    <button onclick="switchAdminTab('users')" id="nav-users" class="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-slate-300 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-users w-4 text-emerald-400"></i>
+                        <span>Users &amp; Subscriptions</span>
+                    </button>
+                    <button onclick="switchAdminTab('payments')" id="nav-payments" class="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-slate-300 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-receipt w-4 text-amber-400"></i>
+                        <span>Payments &amp; GST Invoices</span>
+                    </button>
+                    <button onclick="switchAdminTab('pricing')" id="nav-pricing" class="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-slate-300 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-tags w-4 text-indigo-400"></i>
+                        <span>Plan Pricing Control</span>
+                    </button>
+                    <button onclick="switchAdminTab('crawlers')" id="nav-crawlers" class="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-slate-300 flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-gears w-4 text-rose-400"></i>
+                        <span>Crawlers &amp; Data Sync</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="p-4 border-t border-slate-800 space-y-2 text-xs">
+                <a href="/" class="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold flex items-center justify-center gap-2 border border-slate-800 transition">
+                    <i class="fa-solid fa-globe"></i>
+                    <span>View Live Site</span>
+                </a>
+                <button onclick="adminLogout()" class="w-full py-2 px-3 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-200 font-bold flex items-center justify-center gap-2 border border-rose-900/60 transition">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    <span>Sign Out</span>
+                </button>
+            </div>
+        </aside>
+
+        <main class="flex-1 p-5 sm:p-8 overflow-y-auto space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h2 id="pageHeading" class="text-2xl font-black text-slate-900 tracking-tight">Platform Overview</h2>
+                    <p id="pageSubheading" class="text-xs text-slate-500">Live revenue, subscriber counts, tender index, and system controls</p>
+                </div>
+                <button onclick="loadAdminData()" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-slate-700 flex items-center gap-2 shadow-sm self-start">
+                    <i class="fa-solid fa-rotate"></i>
+                    <span>Refresh Data</span>
+                </button>
+            </div>
+
+            <div id="adminToast" class="hidden px-4 py-3 rounded-xl text-xs font-bold border"></div>
+
+            <!-- Tab: Overview -->
+            <section id="tab-overview" class="space-y-6">
+                <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Total Revenue (Incl. GST)</p>
+                        <h3 id="kpiRevenue" class="text-2xl font-black text-emerald-700 mt-1">₹ 0.00</h3>
+                        <p id="kpiRevenueSub" class="text-[11px] text-slate-400 mt-1">0 paid transactions</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Paid Subscribers</p>
+                        <h3 id="kpiPaidUsers" class="text-2xl font-black text-amber-600 mt-1">0</h3>
+                        <p id="kpiTotalUsers" class="text-[11px] text-slate-400 mt-1">0 total registered users</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Live Tenders Indexed</p>
+                        <h3 id="kpiLiveTenders" class="text-2xl font-black text-slate-900 mt-1">0</h3>
+                        <p class="text-[11px] text-slate-400 mt-1">Central &amp; 28 States GePNIC</p>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+                        <p class="text-[11px] font-bold uppercase text-slate-500">Awarded Contracts</p>
+                        <h3 id="kpiAwardedTenders" class="text-2xl font-black text-indigo-700 mt-1">0</h3>
+                        <p id="kpiOrgs" class="text-[11px] text-slate-400 mt-1">0 procuring organisations</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <h4 class="text-sm font-black text-slate-900">Recent Payments</h4>
+                        <div id="overviewRecentPayments" class="space-y-2 text-xs text-slate-600">Loading...</div>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+                        <h4 class="text-sm font-black text-slate-900">Database Breakdown</h4>
+                        <div id="overviewZoneBreakdown" class="space-y-2 text-xs text-slate-600">Loading...</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tab: Users -->
+            <section id="tab-users" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm">
+                    <input type="text" id="userSearchInput" oninput="renderUsersTable()" placeholder="Search users by name, email, company, or phone..." class="w-full sm:w-96 px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-medium outline-none focus:border-slate-900">
+                    <span id="userCountBadge" class="text-xs font-bold text-slate-500">0 users</span>
+                </div>
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                            <tr>
+                                <th class="py-3 px-4">User / Company</th>
+                                <th class="py-3 px-4">Contact</th>
+                                <th class="py-3 px-4">Role</th>
+                                <th class="py-3 px-4">Plan</th>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="usersTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Tab: Payments -->
+            <section id="tab-payments" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                            <tr>
+                                <th class="py-3 px-4">Invoice / Txn ID</th>
+                                <th class="py-3 px-4">User ID</th>
+                                <th class="py-3 px-4">Plan / Scope</th>
+                                <th class="py-3 px-4">Method</th>
+                                <th class="py-3 px-4 text-right">Base</th>
+                                <th class="py-3 px-4 text-right">GST (18%)</th>
+                                <th class="py-3 px-4 text-right">Total</th>
+                                <th class="py-3 px-4">Date</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentsTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Tab: Pricing -->
+            <section id="tab-pricing" class="hidden space-y-4">
+                <form onsubmit="savePricingConfig(event)" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <span class="text-[10px] font-black uppercase text-slate-500">Quick Pass</span>
+                        <h4 class="text-base font-black text-slate-900">Single Tender Unlock</h4>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (INR excl. GST)</label>
+                            <input type="number" id="priceSingle" min="0" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Description</label>
+                            <textarea id="descSingle" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border-2 border-amber-400 p-5 shadow-sm space-y-3">
+                        <span class="text-[10px] font-black uppercase text-amber-700">Monthly Plan</span>
+                        <h4 class="text-base font-black text-slate-900">Contractor Pro</h4>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (INR excl. GST)</label>
+                            <input type="number" id="pricePro" min="0" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Description</label>
+                            <textarea id="descPro" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <span class="text-[10px] font-black uppercase text-indigo-700">Corporate Plan</span>
+                        <h4 class="text-base font-black text-slate-900">Enterprise EPC Suite</h4>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Price (INR excl. GST)</label>
+                            <input type="number" id="priceEnterprise" min="0" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-bold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold text-slate-500 uppercase mb-1">Description</label>
+                            <textarea id="descEnterprise" rows="2" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-3 flex justify-end">
+                        <button type="submit" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs shadow-lg transition">
+                            Save Pricing Configuration
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- Tab: Crawlers -->
+            <section id="tab-crawlers" class="hidden space-y-5">
+                <!-- 24/7 Autonomous Daemon Status Header -->
+                <div class="bg-gradient-to-r from-slate-900 via-slate-950 to-emerald-950 text-white rounded-3xl p-6 border border-emerald-500/20 shadow-xl space-y-4">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <span class="relative flex h-3.5 w-3.5">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+                            </span>
+                            <div>
+                                <h3 class="text-base font-black tracking-tight text-white flex items-center gap-2">
+                                    Continuous Background Crawler Daemons Active
+                                    <span class="text-[10px] uppercase font-black px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">24/7 PM2 Managed</span>
+                                </h3>
+                                <p class="text-xs text-slate-400">All data pipelines run continuously in background without manual intervention.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <a href="/api/crawler/telemetry" target="_blank" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition flex items-center gap-2 border border-white/10">
+                                <i class="fa-solid fa-code"></i>
+                                <span>Live Telemetry JSON</span>
+                            </a>
+                            <button onclick="fetchCrawlerTelemetry()" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black transition flex items-center gap-2">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span>Refresh Status</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2 Live Crawler Status Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                        <!-- Active Crawler Card -->
+                        <div class="bg-slate-900/80 rounded-2xl p-4 border border-slate-800 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-amber-400"><i class="fa-solid fa-satellite-dish mr-1.5"></i> Active Tender Crawler</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">RUNNING</span>
+                            </div>
+                            <div class="text-xs text-slate-300 space-y-1">
+                                <div><strong class="text-white">Daemon:</strong> <code class="text-amber-300">tradeos_live_crawler</code> (Round-Robin Rotator)</div>
+                                <div><strong class="text-white">Mode:</strong> Continuous 8-min shifts (Zone 1, 2, 3, Central Mass &amp; Bihar)</div>
+                                <div><strong class="text-white">Total Stored Active:</strong> <span id="adminLiveTendersCount" class="font-bold text-emerald-400">1,43,569 Tenders</span></div>
+                                <div><strong class="text-white">Next Execution:</strong> Automatic round-robin handoff</div>
+                            </div>
+                        </div>
+
+                        <!-- Awarded Crawler Card -->
+                        <div class="bg-slate-900/80 rounded-2xl p-4 border border-slate-800 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-cyan-400"><i class="fa-solid fa-trophy mr-1.5"></i> Awarded Contract Harvester</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">RUNNING</span>
+                            </div>
+                            <div class="text-xs text-slate-300 space-y-1">
+                                <div><strong class="text-white">Daemon:</strong> <code class="text-cyan-300">tradeos_awarded_crawler</code> (4x Concurrency)</div>
+                                <div><strong class="text-white">Scope:</strong> 57 Target Segments (Ministries, PSUs, 28 States)</div>
+                                <div><strong class="text-white">Total Stored Awarded:</strong> <span id="adminAwardedTendersCount" class="font-bold text-emerald-400">1,66,908+ Contracts</span> (₹ 1,67,737 Cr)</div>
+                                <div><strong class="text-white">Next Execution:</strong> Continuous real-time stream (1-2s delay)</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <h4 class="text-sm font-black text-slate-900">All 5 Live Zones</h4>
+                        <p class="text-xs text-slate-500">Runs Zone 1, Zone 2, Zone 3, Central, and Bihar live tender crawlers in parallel.</p>
+                        <button onclick="triggerCrawler('all_active')" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">Trigger All Live Crawlers</button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <h4 class="text-sm font-black text-slate-900">GeM &amp; 20-State Awarded Harvester</h4>
+                        <p class="text-xs text-slate-500">Fetches latest awarded contracts across GeM and 20 state procurement segments.</p>
+                        <button onclick="triggerCrawler('mass_awarded')" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition">Run Awarded Harvester</button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <h4 class="text-sm font-black text-slate-900">Organisations Intelligence Enricher</h4>
+                        <p class="text-xs text-slate-500">Re-aggregates active &amp; awarded spend stats across 2,240+ procuring bodies.</p>
+                        <button onclick="triggerCrawler('organisations')" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition">Run Organisations Enricher</button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <h4 class="text-sm font-black text-slate-900">SPMCIL Multi-Unit Awarded</h4>
+                        <p class="text-xs text-slate-500">Syncs India Government Mint and SPMCIL unit awarded tender records.</p>
+                        <button onclick="triggerCrawler('igmk')" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition">Sync SPMCIL Units</button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <h4 class="text-sm font-black text-slate-900">Central CPPP Live</h4>
+                        <p class="text-xs text-slate-500">Runs Central Government e-Procurement tender sync.</p>
+                        <button onclick="triggerCrawler('central')" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs transition">Run Central Crawler</button>
+                    </div>
+                    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                        <h4 class="text-sm font-black text-slate-900">Bihar State Portal</h4>
+                        <p class="text-xs text-slate-500">Runs dedicated Bihar e-Procurement live tender crawler.</p>
+                        <button onclick="triggerCrawler('bihar')" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition">Run Bihar Crawler</button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const ADMIN_TOKEN_KEY = 'tradeos_admin_token';
+        let adminToken = localStorage.getItem(ADMIN_TOKEN_KEY) || '';
+        let cachedUsers = [];
+        let cachedPayments = [];
+        let cachedOverview = null;
+
+        function authHeaders() {
+            return {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${adminToken}`
+            };
+        }
+
+        function formatINR(val) {
+            return '₹ ' + Number(val || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function showAdminToast(msg, ok = true) {
+            const el = document.getElementById('adminToast');
+            el.className = `px-4 py-3 rounded-xl text-xs font-bold border ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`;
+            el.innerText = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 4000);
+        }
+
+        function switchAdminTab(tab) {
+            ['overview', 'users', 'payments', 'pricing', 'crawlers'].forEach(t => {
+                const sec = document.getElementById(`tab-${t}`);
+                const nav = document.getElementById(`nav-${t}`);
+                if (sec) sec.classList.toggle('hidden', t !== tab);
+                if (nav) {
+                    nav.className = t === tab
+                        ? 'w-full text-left px-3.5 py-2.5 rounded-xl bg-white/10 text-white flex items-center gap-2.5 transition'
+                        : 'w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5 text-slate-300 flex items-center gap-2.5 transition';
+                }
+            });
+            const titles = {
+                overview: ['Platform Overview', 'Live revenue, subscriber counts, tender index, and system controls'],
+                users: ['Users & Subscriptions', 'Upgrade, downgrade, suspend, or remove contractor accounts'],
+                payments: ['Payments & GST Invoices', 'Complete transaction ledger across single unlocks and subscriptions'],
+                pricing: ['Plan Pricing Control', 'Update live paywall pricing and plan descriptions'],
+                crawlers: ['Crawlers & Data Sync', 'Trigger live zone, awarded, and organisation pipelines']
+            };
+            document.getElementById('pageHeading').innerText = titles[tab][0];
+            document.getElementById('pageSubheading').innerText = titles[tab][1];
+        }
+
+        async function adminLogin(e) {
+            e.preventDefault();
+            const errEl = document.getElementById('loginError');
+            errEl.classList.add('hidden');
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        identifier: document.getElementById('adminEmail').value.trim(),
+                        password: document.getElementById('adminPassword').value
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Login failed');
+                if (data.user.role !== 'admin') throw new Error('Administrator access required.');
+                adminToken = data.token;
+                localStorage.setItem(ADMIN_TOKEN_KEY, adminToken);
+                await initDashboard();
+            } catch (err) {
+                errEl.innerText = err.message;
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function adminLogout() {
+            adminToken = '';
+            localStorage.removeItem(ADMIN_TOKEN_KEY);
+            document.getElementById('adminDashboardView').classList.add('hidden');
+            document.getElementById('adminLoginView').classList.remove('hidden');
+        }
+
+        async function initDashboard() {
+            if (!adminToken) return;
+            const meRes = await fetch('/api/auth/me', { headers: { Authorization: `Bearer ${adminToken}` } });
+            if (!meRes.ok) {
+                adminLogout();
+                return;
+            }
+            const me = await meRes.json();
+            if (!me.user || me.user.role !== 'admin') {
+                adminLogout();
+                return;
+            }
+            document.getElementById('adminLoginView').classList.add('hidden');
+            document.getElementById('adminDashboardView').classList.remove('hidden');
+            await loadAdminData();
+        }
+
+        async function loadAdminData() {
+            try {
+                const [ovRes, uRes, pRes] = await Promise.all([
+                    fetch('/api/admin/overview', { headers: authHeaders() }),
+                    fetch('/api/admin/users', { headers: authHeaders() }),
+                    fetch('/api/admin/payments', { headers: authHeaders() })
+                ]);
+                if (!ovRes.ok) throw new Error('Failed to load admin overview');
+                cachedOverview = await ovRes.json();
+                cachedUsers = (await uRes.json()).users || [];
+                cachedPayments = (await pRes.json()).payments || [];
+
+                renderOverview();
+                renderUsersTable();
+                renderPaymentsTable();
+                populatePricingForm();
+            } catch (err) {
+                showAdminToast(err.message, false);
+            }
+        }
+
+        function renderOverview() {
+            const o = cachedOverview;
+            if (!o) return;
+            document.getElementById('kpiRevenue').innerText = formatINR(o.revenue.total);
+            document.getElementById('kpiRevenueSub').innerText = `${o.revenue.transactions} paid transactions (GST: ${formatINR(o.revenue.gst)})`;
+            document.getElementById('kpiPaidUsers').innerText = o.users.paid;
+            document.getElementById('kpiTotalUsers').innerText = `${o.users.total} total users (${o.users.suspended} suspended)`;
+            document.getElementById('kpiLiveTenders').innerText = Number(o.tenders?.zones?.total_active || 0).toLocaleString('en-IN');
+            document.getElementById('kpiAwardedTenders').innerText = Number(o.tenders?.awarded_count || 0).toLocaleString('en-IN');
+            const elAdminAwarded = document.getElementById('adminAwardedTendersCount');
+            if (elAdminAwarded && o.tenders?.awarded_count) {
+                elAdminAwarded.innerText = `${Number(o.tenders.awarded_count).toLocaleString('en-IN')}+ Contracts`;
+            }
+            document.getElementById('kpiOrgs').innerText = `${Number(o.tenders?.organisations_count || 0).toLocaleString('en-IN')} procuring bodies`;
+
+            const recentEl = document.getElementById('overviewRecentPayments');
+            if (!cachedPayments.length) {
+                recentEl.innerHTML = '<p class="text-slate-400">No payments recorded yet.</p>';
+            } else {
+                recentEl.innerHTML = cachedPayments.slice(0, 6).map(p => `
+                    <div class="flex items-center justify-between py-2 border-b border-slate-100">
+                        <div>
+                            <span class="font-bold text-slate-900">${p.planName}</span>
+                            <span class="text-slate-400 ml-2 font-mono">${p.invoiceId}</span>
+                        </div>
+                        <span class="font-black text-emerald-700">${formatINR(p.totalAmount)}</span>
+                    </div>
+                `).join('');
+            }
+
+            const z = o.tenders?.zones || {};
+            document.getElementById('overviewZoneBreakdown').innerHTML = `
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200"><span class="text-slate-500">Zone 1:</span> <strong class="text-slate-900">${Number(z.zone1 || 0).toLocaleString()}</strong></div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200"><span class="text-slate-500">Zone 2:</span> <strong class="text-slate-900">${Number(z.zone2 || 0).toLocaleString()}</strong></div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200"><span class="text-slate-500">Zone 3:</span> <strong class="text-slate-900">${Number(z.zone3 || 0).toLocaleString()}</strong></div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200"><span class="text-slate-500">Central / Mass:</span> <strong class="text-slate-900">${Number(z.mass || 0).toLocaleString()}</strong></div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200"><span class="text-slate-500">Bihar:</span> <strong class="text-slate-900">${Number(z.bihar || 0).toLocaleString()}</strong></div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-200"><span class="text-slate-500">Marketplace Items:</span> <strong class="text-slate-900">${Number(o.marketplace?.total_listings || 0).toLocaleString()}</strong></div>
+                </div>
+            `;
+        }
+
+        function renderUsersTable() {
+            const q = (document.getElementById('userSearchInput').value || '').toLowerCase();
+            const filtered = cachedUsers.filter(u =>
+                (u.name || '').toLowerCase().includes(q) ||
+                (u.email || '').toLowerCase().includes(q) ||
+                (u.company || '').toLowerCase().includes(q) ||
+                (u.phone || '').toLowerCase().includes(q)
+            );
+            document.getElementById('userCountBadge').innerText = `${filtered.length} users`;
+            const tbody = document.getElementById('usersTableBody');
+            tbody.innerHTML = filtered.map(u => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-slate-900">${u.name}</div>
+                        <div class="text-[11px] text-slate-500">${u.company || 'Individual'}</div>
+                    </td>
+                    <td class="py-3 px-4">
+                        <div class="font-medium text-slate-700">${u.email}</div>
+                        <div class="text-[11px] text-slate-400">${u.phone || '-'}</div>
+                    </td>
+                    <td class="py-3 px-4">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${u.role === 'admin' ? 'bg-slate-900 text-amber-400' : 'bg-slate-100 text-slate-700'}">${u.role}</span>
+                    </td>
+                    <td class="py-3 px-4">
+                        <select onchange="updateUser('${u.id}', { plan: this.value })" class="px-2 py-1 border border-slate-300 rounded-lg text-xs font-bold bg-white">
+                            <option value="free" ${u.plan === 'free' ? 'selected' : ''}>Free</option>
+                            <option value="pro" ${u.plan === 'pro' ? 'selected' : ''}>Pro</option>
+                            <option value="enterprise" ${u.plan === 'enterprise' ? 'selected' : ''}>Enterprise</option>
+                        </select>
+                    </td>
+                    <td class="py-3 px-4">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${u.status === 'suspended' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${u.status || 'active'}</span>
+                    </td>
+                    <td class="py-3 px-4 text-right space-x-2">
+                        ${u.role !== 'admin' ? `
+                            <button onclick="updateUser('${u.id}', { status: '${u.status === 'suspended' ? 'active' : 'suspended'}' })" class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 font-bold">
+                                ${u.status === 'suspended' ? 'Activate' : 'Suspend'}
+                            </button>
+                            <button onclick="deleteUser('${u.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold">
+                                Delete
+                            </button>
+                        ` : '<span class="text-slate-400">Protected</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPaymentsTable() {
+            const tbody = document.getElementById('paymentsTableBody');
+            if (!cachedPayments.length) {
+                tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">No transactions yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = cachedPayments.map(p => `
+                <tr class="hover:bg-slate-50">
+                    <td class="py-3 px-4">
+                        <div class="font-mono font-bold text-slate-900">${p.invoiceId}</div>
+                        <div class="font-mono text-[10px] text-slate-400">${p.transactionId}</div>
+                    </td>
+                    <td class="py-3 px-4 font-mono">${p.userId}</td>
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-slate-800">${p.planName}</div>
+                        ${p.tenderId ? `<div class="text-[10px] text-slate-500 font-mono">Tender: ${p.tenderId}</div>` : ''}
+                    </td>
+                    <td class="py-3 px-4 uppercase font-bold text-slate-600">${p.paymentMethod}</td>
+                    <td class="py-3 px-4 text-right font-mono">${formatINR(p.baseAmount)}</td>
+                    <td class="py-3 px-4 text-right font-mono">${formatINR(p.gstAmount)}</td>
+                    <td class="py-3 px-4 text-right font-mono font-black text-emerald-700">${formatINR(p.totalAmount)}</td>
+                    <td class="py-3 px-4 text-slate-500">${new Date(p.paidAt).toLocaleString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        function populatePricingForm() {
+            const plans = cachedOverview?.plans;
+            if (!plans) return;
+            document.getElementById('priceSingle').value = plans.single.price;
+            document.getElementById('descSingle').value = plans.single.description || '';
+            document.getElementById('pricePro').value = plans.pro.price;
+            document.getElementById('descPro').value = plans.pro.description || '';
+            document.getElementById('priceEnterprise').value = plans.enterprise.price;
+            document.getElementById('descEnterprise').value = plans.enterprise.description || '';
+        }
+
+        async function updateUser(id, payload) {
+            try {
+                const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
+                    method: 'PATCH',
+                    headers: authHeaders(),
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Update failed');
+                showAdminToast('User updated successfully.');
+                await loadAdminData();
+            } catch (err) {
+                showAdminToast(err.message, false);
+            }
+        }
+
+        async function deleteUser(id) {
+            if (!confirm('Delete this user account permanently?')) return;
+            try {
+                const res = await fetch(`/api/admin/users/${encodeURIComponent(id)}`, {
+                    method: 'DELETE',
+                    headers: authHeaders()
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Delete failed');
+                showAdminToast('User deleted.');
+                await loadAdminData();
+            } catch (err) {
+                showAdminToast(err.message, false);
+            }
+        }
+
+        async function savePricingConfig(e) {
+            e.preventDefault();
+            try {
+                const payload = {
+                    single: {
+                        price: Number(document.getElementById('priceSingle').value),
+                        description: document.getElementById('descSingle').value.trim()
+                    },
+                    pro: {
+                        price: Number(document.getElementById('pricePro').value),
+                        description: document.getElementById('descPro').value.trim()
+                    },
+                    enterprise: {
+                        price: Number(document.getElementById('priceEnterprise').value),
+                        description: document.getElementById('descEnterprise').value.trim()
+                    }
+                };
+                const res = await fetch('/api/admin/plans', {
+                    method: 'PUT',
+                    headers: authHeaders(),
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to save pricing');
+                showAdminToast('Plan pricing updated.');
+                await loadAdminData();
+            } catch (err) {
+                showAdminToast(err.message, false);
+            }
+        }
+
+        async function triggerCrawler(target) {
+            try {
+                const res = await fetch('/api/crawl/trigger', {
+                    method: 'POST',
+                    headers: authHeaders(),
+                    body: JSON.stringify({ type: target, unit: target, pages: 10 })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to trigger crawler');
+                showAdminToast(data.message || `Triggered ${target}`);
+            } catch (err) {
+                showAdminToast(err.message, false);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', initDashboard);
+    </script>
+</body>
+</html>
