@@ -6118,37 +6118,42 @@ function switchTab(tab) {
             </form>
         </div>
 
-        <!-- Unique Flying Orbital Hex-Dock Launcher Button -->
-        <button id="tradeosFloatLauncher" type="button" onclick="toggleFloatChat()" aria-label="Open TradeOS Procurement Desk" class="tradeos-fly-dock group relative flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-2xl bg-slate-950/95 text-white border border-slate-700/90 shadow-[0_14px_34px_-6px_rgba(15,23,42,0.55)] hover:shadow-[0_18px_40px_-6px_rgba(16,185,129,0.42)] hover:border-emerald-400/60 backdrop-blur-md transition-all duration-300 cursor-pointer">
-            <!-- Soft underside glow -->
-            <span class="pointer-events-none absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-amber-400/15 to-cyan-500/20 blur-md opacity-60 group-hover:opacity-100 transition"></span>
+        <!-- Compact Unmistakable AI Floating Launcher Button (48x48px) -->
+        <button id="tradeosFloatLauncher" type="button" onclick="toggleFloatChat()" aria-label="Open TradeOS AI Assistant" title="TradeOS AI Assistant" class="tradeos-fly-dock group relative w-12 h-12 rounded-full p-[2px] flex items-center justify-center shadow-[0_10px_26px_-4px_rgba(79,70,229,0.55)] hover:shadow-[0_14px_32px_-4px_rgba(16,185,129,0.55)] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer">
+            <!-- Animated Gradient AI Ring -->
+            <span class="pointer-events-none absolute inset-0 rounded-full tradeos-orbit-ring opacity-95"></span>
+            <!-- Soft Outer AI Glow -->
+            <span class="pointer-events-none absolute -inset-1 rounded-full bg-gradient-to-tr from-indigo-500/35 via-cyan-400/25 to-emerald-400/35 blur-md opacity-70 group-hover:opacity-100 transition"></span>
 
-            <!-- Custom Orbital Hex Emblem -->
-            <span class="relative w-10 h-10 rounded-xl p-[2px] flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
-                <span class="absolute inset-0 tradeos-orbit-ring"></span>
-                <span class="relative w-full h-full rounded-[10px] bg-slate-950 flex items-center justify-center">
-                    <svg id="floatLauncherOpenSvg" class="w-5 h-5 transition-transform duration-300 group-hover:scale-110" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                        <polygon points="14,2 25,8.5 25,19.5 14,26 3,19.5 3,8.5" stroke="#34d399" stroke-width="1.9" fill="rgba(16,185,129,0.14)"/>
-                        <polygon points="14,7.2 19.8,14 14,20.8 8.2,14" stroke="#fbbf24" stroke-width="1.6" fill="rgba(251,191,36,0.16)"/>
-                        <circle cx="14" cy="14" r="2.3" fill="#ffffff"/>
-                    </svg>
-                    <i id="floatLauncherCloseIcon" class="fa-solid fa-xmark text-amber-300 text-base hidden"></i>
-                </span>
+            <!-- Compact Hover Tooltip (Desktop) -->
+            <span class="pointer-events-none hidden sm:inline-flex items-center gap-1.5 absolute right-14 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-slate-950/95 text-white text-[11px] font-bold tracking-tight whitespace-nowrap border border-slate-700/80 shadow-lg opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="floatLauncherLabel">TradeOS AI</span>
             </span>
 
-            <!-- Crisp Stacked Label -->
-            <span class="relative text-left leading-tight">
-                <span class="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-emerald-400">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>Live Desk</span>
-                </span>
-                <span id="floatLauncherLabel" class="block text-xs font-black tracking-tight text-white mt-0.5">Ask TradeOS</span>
+            <!-- Inner Dark Circular Core -->
+            <span class="relative w-full h-full rounded-full bg-gradient-to-br from-slate-950 via-indigo-950 to-slate-900 flex items-center justify-center overflow-hidden">
+                <!-- Classic Unmistakable AI Sparkle Constellation SVG -->
+                <svg id="floatLauncherOpenSvg" class="w-6 h-6 transition-transform duration-300 group-hover:rotate-12 group-hover:scale-110" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <defs>
+                        <linearGradient id="tradeosAiGrad" x1="4" y1="3" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#38bdf8"/>
+                            <stop offset="50%" stop-color="#a78bfa"/>
+                            <stop offset="100%" stop-color="#34d399"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Primary 4-point AI Star -->
+                    <path d="M12.5 3.5C13.1 8.8 14.9 10.6 20.2 11.2C14.9 11.8 13.1 13.6 12.5 18.9C11.9 13.6 10.1 11.8 4.8 11.2C10.1 10.6 11.9 8.8 12.5 3.5Z" fill="url(#tradeosAiGrad)"/>
+                    <!-- Secondary AI Star -->
+                    <path d="M21 16.2C21.3 18.7 22.1 19.5 24.6 19.8C22.1 20.1 21.3 20.9 21 23.4C20.7 20.9 19.9 20.1 17.4 19.8C19.9 19.5 20.7 18.7 21 16.2Z" fill="#67e8f9"/>
+                    <!-- Micro Accent Star -->
+                    <circle cx="7.2" cy="20.8" r="1.2" fill="#34d399"/>
+                </svg>
+                <i id="floatLauncherCloseIcon" class="fa-solid fa-xmark text-white text-base hidden"></i>
             </span>
 
-            <!-- Directional Micro Pill -->
-            <span class="relative w-6 h-6 rounded-lg bg-white/10 group-hover:bg-emerald-500/25 border border-white/10 flex items-center justify-center text-slate-300 group-hover:text-emerald-300 transition ml-0.5">
-                <i id="floatLauncherArrow" class="fa-solid fa-chevron-up text-[10px] transition-transform duration-200"></i>
-            </span>
+            <!-- Crisp Micro "AI" Pill Badge -->
+            <span id="floatLauncherAiBadge" class="pointer-events-none absolute -bottom-1 -right-1 px-1.5 py-[1px] rounded-full bg-gradient-to-r from-indigo-600 to-emerald-500 text-[8px] font-black tracking-wider text-white border border-slate-950 shadow-sm leading-tight">AI</span>
         </button>
     </div>
 
@@ -6164,7 +6169,7 @@ function switchTab(tab) {
             const launcher = document.getElementById('tradeosFloatLauncher');
             const openSvg = document.getElementById('floatLauncherOpenSvg');
             const closeIcon = document.getElementById('floatLauncherCloseIcon');
-            const arrow = document.getElementById('floatLauncherArrow');
+            const aiBadge = document.getElementById('floatLauncherAiBadge');
             const label = document.getElementById('floatLauncherLabel');
             if (!drawer || !launcher) return;
 
@@ -6174,8 +6179,8 @@ function switchTab(tab) {
                 launcher.classList.add('is-open');
                 if (openSvg) openSvg.classList.add('hidden');
                 if (closeIcon) closeIcon.classList.remove('hidden');
-                if (arrow) arrow.style.transform = 'rotate(180deg)';
-                if (label) label.innerText = 'Close Desk';
+                if (aiBadge) aiBadge.classList.add('hidden');
+                if (label) label.innerText = 'Close AI';
                 setTimeout(() => {
                     const inp = document.getElementById('tradeosFloatInput');
                     if (inp) inp.focus();
@@ -6185,8 +6190,8 @@ function switchTab(tab) {
                 launcher.classList.remove('is-open');
                 if (openSvg) openSvg.classList.remove('hidden');
                 if (closeIcon) closeIcon.classList.add('hidden');
-                if (arrow) arrow.style.transform = 'rotate(0deg)';
-                if (label) label.innerText = 'Ask TradeOS';
+                if (aiBadge) aiBadge.classList.remove('hidden');
+                if (label) label.innerText = 'TradeOS AI';
             }
         }
 
