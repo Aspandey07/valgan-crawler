@@ -384,6 +384,27 @@ function sweepStaleJunkFiles() {
         }
     }
 
+    // Also sweep leaked Chromium/Puppeteer temp profiles in /tmp older than 30 mins
+    // (prevents 19GB+ disk exhaustion from Chromium crashes/restarts on 1-vCPU VPS!)
+    if (!DRY_RUN && process.platform === 'linux' && fs.existsSync('/tmp')) {
+        try {
+            const entries = fs.readdirSync('/tmp');
+            const THIRTY_MIN = 30 * 60 * 1000;
+            for (const entry of entries) {
+                if (!/^(puppeteer_dev_chrome_profile-|\.?org\.chromium\.Chromium\.)/.test(entry)) continue;
+                const full = path.join('/tmp', entry);
+                try {
+                    const st = fs.lstatSync(full);
+                    if (now - st.mtimeMs > THIRTY_MIN) {
+                        fs.rmSync(full, { recursive: true, force: true });
+                        filesDeleted++;
+                        deletedNames.push(`/tmp/${entry}`);
+                    }
+                } catch {}
+            }
+        } catch {}
+    }
+
     return { filesDeleted, bytesReclaimed, deletedNames };
 }
 
