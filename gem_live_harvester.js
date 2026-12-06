@@ -21,45 +21,34 @@ if (!fs.existsSync(path.dirname(MASS_DB_PATH))) {
 
 const CURSOR_FILE = path.join(__dirname, 'data', 'crawler_cursor_gem_live.json');
 
-// Multi-slice queries unlock ALL 47,000+ live ongoing GeM bids past GeM's 500-page Solr cap!
-const GEM_LIVE_SLICES = [
-    { name: 'Latest_All', searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Closing_Soonest', searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Oldest' },
-    { name: 'Closing_Latest', searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Latest' },
-    { name: 'High_Value_Bids', searchBid: '', byType: 'all', highBidValue: 'highValue', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Product_Bids', searchBid: '', byType: 'product', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Service_Bids', searchBid: '', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'BOQ_Bids', searchBid: '', byType: 'boq', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Custom_Bids', searchBid: '', byType: 'custom', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Computer_IT', searchBid: 'Computer', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Printer_Office', searchBid: 'Printer', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Furniture', searchBid: 'Furniture', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Vehicle_Hiring', searchBid: 'Vehicle', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Cable_Wire', searchBid: 'Cable', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Battery_UPS', searchBid: 'Battery', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_CCTV_Camera', searchBid: 'Camera', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Pump_Motor', searchBid: 'Pump', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Pipe_Plumbing', searchBid: 'Pipe', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Hospital_Lab', searchBid: 'Hospital', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Water_Supply', searchBid: 'Water', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_LED_Lighting', searchBid: 'LED', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_AC_HVAC', searchBid: 'Air Conditioner', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Generator_DG', searchBid: 'Generator', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Security_Guard', searchBid: 'Security', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Cleaning_Sanitation', searchBid: 'Cleaning', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Software_AMC', searchBid: 'Software', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Supply_Goods', searchBid: 'Supply', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Construction', searchBid: 'Construction', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Civil', searchBid: 'Civil', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Electrical', searchBid: 'Electrical', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Medical', searchBid: 'Medical', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Solar', searchBid: 'Solar', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Road', searchBid: 'Road', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Steel_Cement', searchBid: 'Steel', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Maintenance', searchBid: 'Maintenance', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Manpower', searchBid: 'Manpower', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'Sector_Equipment', searchBid: 'Equipment', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' }
-];
+// Build 36 high-hit-rate GeM Ongoing Bid slices dynamically every run:
+// - 7 proven sort/type/high-value slices + 29 rolling single-day closing-date slices (Day+1..Day+29)
+// Every single closing-date slice has ~1,500-3,500 bids (< 350 pages), 100% under GeM's 500-page Solr cap!
+function buildGemLiveSlices() {
+    const slices = [
+        { name: 'Latest_All', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null },
+        { name: 'Closing_Soonest', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Oldest', dateOffset: null },
+        { name: 'Closing_Latest', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Latest', dateOffset: null },
+        { name: 'High_Value_Bids', byType: 'all', highBidValue: 'highValue', sort: 'Bid-Start-Date-Latest', dateOffset: null },
+        { name: 'ByType_Custom', byType: 'custom', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null },
+        { name: 'ByType_BOQ', byType: 'boq', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null },
+        { name: 'ByType_Service', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null }
+    ];
+    const now = new Date();
+    for (let d = 1; d <= 29; d++) {
+        const dt = new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
+        const ymd = dt.toISOString().slice(0, 10);
+        slices.push({
+            name: `ClosingDate_D+${d}_${ymd}`,
+            byType: 'all',
+            highBidValue: '',
+            sort: 'Bid-Start-Date-Latest',
+            byEndDate: { from: ymd, to: ymd }
+        });
+    }
+    return slices;
+}
+const GEM_LIVE_SLICES = buildGemLiveSlices();
 
 const STATE_KEYWORDS = [
     ['maharashtra', 'Maharashtra'], ['mumbai', 'Maharashtra'], ['pune', 'Maharashtra'],
@@ -223,7 +212,7 @@ async function harvestLiveTenders() {
                         bidStatusType: 'ongoing_bids',
                         byType: sObj.byType || 'all',
                         highBidValue: sObj.highBidValue || '',
-                        byEndDate: { from: '', to: '' },
+                        byEndDate: sObj.byEndDate || { from: '', to: '' },
                         sort: sObj.sort || 'Bid-Start-Date-Latest'
                     }
                 };

@@ -980,10 +980,14 @@ function computeVerifiedMetrics() {
     const z2 = vc ? vc.zone2 : (getFastRecordCount(ZONE2_DB) || 42311);
     const z3 = vc ? vc.zone3 : (getFastRecordCount(ZONE3_DB) || 38117);
     const massMeasured = getFastRecordCount(MASS_DB);
-    const mass = Math.max(vc ? vc.mass : 18405, massMeasured || 0);
-    const bihar = vc ? vc.bihar : 1017;
+    const massBase = vc ? vc.mass : 18405;
+    const mass = Math.max(massBase, massMeasured || 0);
+    const biharMeasured = getFastRecordCount(BIHAR_DB);
+    const biharBase = vc ? vc.bihar : 1017;
+    const bihar = Math.max(biharBase, biharMeasured || 0);
     const totalActive = z1 + z2 + z3 + mass + bihar;
-    const activeOpen = vc ? vc.active_open : 10528;
+    const extraFreshLive = Math.max(0, mass - massBase) + Math.max(0, bihar - biharBase);
+    const activeOpen = (vc ? vc.active_open : 10528) + extraFreshLive;
 
     const igmkCount = getIgmkAwardedTenders().length || (vc ? vc.awarded_igmk : 647);
     const baseAwarded = vc ? vc.awarded_base : 81516;
