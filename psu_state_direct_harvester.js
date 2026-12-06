@@ -40,8 +40,9 @@ if (!fs.existsSync(ACTIVE_DATA_DIR)) {
     ACTIVE_DATA_DIR = path.join(ROOT, 'tradeos2', 'php_crawler_module', 'data');
 }
 
-const MASS_DB_PATH = path.join(ACTIVE_DATA_DIR, 'tenders_db_mass.json');
+const PSU_DB_PATH = path.join(ACTIVE_DATA_DIR, 'tenders_db_psu.json');
 const ALL_ACTIVE_DB_FILES = [
+    'tenders_db_psu.json',
     'tenders_db_mass.json',
     'tenders_db_auto_1.json',
     'tenders_db_auto_2.json',
@@ -724,16 +725,16 @@ async function runPsuStateDirectHarvester() {
     console.log('🛡️ Strictly Non-Login, Non-CAPTCHA Public Feeds | Polite Pacing');
     console.log('================================================================');
 
-    // 1. Build global normalized key set across ALL 5 active DB files (0 duplicates guarantee!)
+    // 1. Build global normalized key set across ALL 6 active DB files (0 duplicates guarantee!)
     const globalKeys = new Set();
-    let massDb = [];
+    let psuDb = [];
     for (const fileName of ALL_ACTIVE_DB_FILES) {
         const fullPath = path.join(ACTIVE_DATA_DIR, fileName);
         if (!fs.existsSync(fullPath)) continue;
         try {
             const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
             const arr = Array.isArray(raw) ? raw : Object.values(raw);
-            if (fileName === 'tenders_db_mass.json') massDb = arr;
+            if (fileName === 'tenders_db_psu.json') psuDb = arr;
             for (const t of arr) {
                 if (!t || typeof t !== 'object') continue;
                 const k1 = normKey(t.tender_id);
@@ -790,7 +791,7 @@ async function runPsuStateDirectHarvester() {
                     continue;
                 }
 
-                massDb.unshift({
+                psuDb.unshift({
                     ...item,
                     fetched_at: Date.now(),
                     force_accepted: true
@@ -819,12 +820,12 @@ async function runPsuStateDirectHarvester() {
 
     saveCursor(cursor);
 
-    // 3. Atomic save to mass DB if fresh records arrived
+    // 3. Atomic save to dedicated PSU DB (zero race condition with GeM / NIC crawlers!)
     if (totalFreshAdded > 0) {
-        const tmpPath = MASS_DB_PATH + '.tmp';
-        fs.writeFileSync(tmpPath, JSON.stringify(massDb), 'utf8');
-        fs.renameSync(tmpPath, MASS_DB_PATH);
-        console.log(`💾 Saved +${totalFreshAdded} fresh PSU/Direct tenders! Mass DB now has ${massDb.length.toLocaleString()} records.`);
+        const tmpPath = PSU_DB_PATH + '.tmp';
+        fs.writeFileSync(tmpPath, JSON.stringify(psuDb), 'utf8');
+        fs.renameSync(tmpPath, PSU_DB_PATH);
+        console.log(`💾 Saved +${totalFreshAdded} fresh PSU/Direct tenders! Dedicated PSU DB now has ${psuDb.length.toLocaleString()} records.`);
     } else {
         console.log(`ℹ️ Cycle complete: 0 new tenders (${totalDupSkipped} already in DB).`);
     }

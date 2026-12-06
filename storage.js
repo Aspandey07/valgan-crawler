@@ -22,6 +22,7 @@ const ZONE2_DB = path.join(OLD_DATA_DIR, 'tenders_db_auto_2.json');
 const ZONE3_DB = path.join(OLD_DATA_DIR, 'tenders_db_auto_3.json');
 const BIHAR_DB = path.join(OLD_DATA_DIR, 'tenders_db_bihar.json');
 const MASS_DB = path.join(OLD_DATA_DIR, 'tenders_db_mass.json');
+const PSU_DB = path.join(OLD_DATA_DIR, 'tenders_db_psu.json');
 
 if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -676,6 +677,7 @@ let latestActiveCache = [];
 const latestActiveMap = new Map();
 
 const ZONE_MAP = {
+    psu:     { path: PSU_DB,   slice: 1000, maxBytes: 3.5 * 1024 * 1024 },
     mass:    { path: MASS_DB,  slice: 1600, maxBytes: 4.5 * 1024 * 1024 },
     central: { path: MASS_DB,  slice: 1600, maxBytes: 4.5 * 1024 * 1024 },
     zone1:   { path: ZONE1_DB, slice: 1000, maxBytes: 2.5 * 1024 * 1024 },
@@ -714,7 +716,7 @@ function getZoneTenders(zoneKey, maxItems) {
 }
 
 function getLatestActiveTenders(maxItems = RAM_FRONT_LIMIT) {
-    const keys = ['mass', 'zone1', 'zone2', 'zone3', 'bihar'];
+    const keys = ['psu', 'mass', 'zone1', 'zone2', 'zone3', 'bihar'];
     let changed = false;
     for (const k of keys) {
         const def = ZONE_MAP[k];
@@ -803,14 +805,14 @@ function fetchDeepUnfilteredPage(type, unit, start, limit) {
     }
 
     // 2. Single Zone Live Deep Pagination
-    if (['zone1', 'zone2', 'zone3', 'central', 'mass', 'bihar'].includes(type)) {
+    if (['zone1', 'zone2', 'zone3', 'central', 'mass', 'psu', 'bihar'].includes(type)) {
         const def = ZONE_MAP[type];
         if (!def) return [];
         return readJsonObjectSlice(def.path, start, limit, false);
     }
 
-    // 3. All-Active Live Deep Pagination (virtual chain: Mass -> Zone1 -> Zone2 -> Zone3 -> Bihar)
-    const chain = [MASS_DB, ZONE1_DB, ZONE2_DB, ZONE3_DB, BIHAR_DB];
+    // 3. All-Active Live Deep Pagination (virtual chain: PSU -> Mass -> Zone1 -> Zone2 -> Zone3 -> Bihar)
+    const chain = [PSU_DB, MASS_DB, ZONE1_DB, ZONE2_DB, ZONE3_DB, BIHAR_DB];
     let remainingSkip = start;
     const collected = [];
 
@@ -943,9 +945,10 @@ function searchLiveDisk(type, query, filters = {}, maxResults = 50) {
     if (type === 'zone1') filesToScan.push(ZONE1_DB);
     else if (type === 'zone2') filesToScan.push(ZONE2_DB);
     else if (type === 'zone3') filesToScan.push(ZONE3_DB);
-    else if (type === 'central' || type === 'mass') filesToScan.push(MASS_DB);
+    else if (type === 'central' || type === 'mass') filesToScan.push(PSU_DB, MASS_DB);
+    else if (type === 'psu') filesToScan.push(PSU_DB);
     else if (type === 'bihar') filesToScan.push(BIHAR_DB);
-    else filesToScan.push(MASS_DB, ZONE1_DB, ZONE2_DB, ZONE3_DB, BIHAR_DB);
+    else filesToScan.push(PSU_DB, MASS_DB, ZONE1_DB, ZONE2_DB, ZONE3_DB, BIHAR_DB);
 
     const results = [];
     const seen = new Set();
@@ -982,11 +985,12 @@ function computeVerifiedMetrics() {
     const massMeasured = getFastRecordCount(MASS_DB);
     const massBase = vc ? vc.mass : 18405;
     const mass = Math.max(massBase, massMeasured || 0);
+    const psuMeasured = getFastRecordCount(PSU_DB) || 0;
     const biharMeasured = getFastRecordCount(BIHAR_DB);
     const biharBase = vc ? vc.bihar : 1017;
     const bihar = Math.max(biharBase, biharMeasured || 0);
-    const totalActive = z1 + z2 + z3 + mass + bihar;
-    const extraFreshLive = Math.max(0, mass - massBase) + Math.max(0, bihar - biharBase);
+    const totalActive = z1 + z2 + z3 + mass + bihar + psuMeasured;
+    const extraFreshLive = Math.max(0, mass - massBase) + Math.max(0, bihar - biharBase) + psuMeasured;
     const activeOpen = (vc ? vc.active_open : 10528) + extraFreshLive;
 
     const igmkCount = getIgmkAwardedTenders().length || (vc ? vc.awarded_igmk : 647);

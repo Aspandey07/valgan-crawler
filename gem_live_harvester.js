@@ -139,7 +139,7 @@ async function harvestLiveTenders() {
         path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'data')
     ];
     const otherActiveFiles = [
-        'tenders_db_auto_1.json', 'tenders_db_auto_2.json', 'tenders_db_auto_3.json', 'tenders_db_bihar.json',
+        'tenders_db_psu.json', 'tenders_db_auto_1.json', 'tenders_db_auto_2.json', 'tenders_db_auto_3.json', 'tenders_db_bihar.json',
         'tenders_db_zone1.json', 'tenders_db_zone2.json', 'tenders_db_zone3.json', 'bihar_tenders_db.json'
     ];
     for (const d of new Set(candidateDirs)) {
