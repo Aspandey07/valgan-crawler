@@ -112,23 +112,50 @@ async function harvestLiveTenders() {
     console.log(`📁 Target DB: ${MASS_DB_PATH}`);
     console.log('================================================================');
 
+    const cursorPre = loadCursor();
+    if (cursorPre.cooldown_until && Date.now() < cursorPre.cooldown_until) {
+        const minsLeft = Math.ceil((cursorPre.cooldown_until - Date.now()) / 60000);
+        console.log(`🛡️ [Anti-Block Cooldown] GeM active crawler cooling down politely for ${minsLeft} more min(s) to avoid WAF rate-limiting.`);
+        return;
+    }
+
     let existingDb = [];
     const knownKeys = new Set();
 
-    if (fs.existsSync(MASS_DB_PATH)) {
+    function indexActiveFile(filePath, loadIntoMain = false) {
+        if (!fs.existsSync(filePath)) return;
         try {
-            const raw = fs.readFileSync(MASS_DB_PATH, 'utf8');
-            existingDb = JSON.parse(raw);
-            if (!Array.isArray(existingDb)) existingDb = Object.values(existingDb);
-            existingDb.forEach(t => {
-                if (t.tender_id) knownKeys.add(String(t.tender_id));
-                if (t.gov_tender_id) knownKeys.add(String(t.gov_tender_id));
-            });
-            console.log(`Loaded ${existingDb.length} existing live tenders in memory.`);
-        } catch(e) {
-            console.error('Error loading mass DB:', e.message);
+            const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+            const arr = Array.isArray(raw) ? raw : Object.values(raw);
+            if (loadIntoMain) existingDb = arr;
+            for (const t of arr) {
+                if (!t || typeof t !== 'object') continue;
+                const k1 = String(t.tender_id || '').trim().toUpperCase();
+                const k2 = String(t.gov_tender_id || '').trim().toUpperCase();
+                const k3 = String(t.tender_ref || '').trim().toUpperCase();
+                if (k1) knownKeys.add(k1);
+                if (k2) knownKeys.add(k2);
+                if (k3 && k3.length >= 6) knownKeys.add(k3);
+            }
+        } catch (e) {
+            if (loadIntoMain) console.error('Error loading mass DB:', e.message);
         }
     }
+
+    indexActiveFile(MASS_DB_PATH, true);
+    // Cross-DB Active Duplicate Guard across ALL zone & state files
+    const candidateDirs = [
+        path.dirname(MASS_DB_PATH),
+        path.join(__dirname, 'tradeos2', 'php_crawler_module', 'data'),
+        path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'data')
+    ];
+    const otherActiveFiles = ['tenders_db_zone1.json', 'tenders_db_zone2.json', 'tenders_db_zone3.json', 'bihar_tenders_db.json'];
+    for (const d of new Set(candidateDirs)) {
+        for (const f of otherActiveFiles) {
+            indexActiveFile(path.join(d, f), false);
+        }
+    }
+    console.log(`Loaded ${existingDb.length} mass live tenders (${knownKeys.size} normalized cross-DB unique keys protected).`);
 
     let browser;
     const tempProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
@@ -173,13 +200,17 @@ async function harvestLiveTenders() {
         if (currentPage > 480) currentPage = 1;
         let freshTendersCount = 0;
 
-        const PAGES_PER_SLICE_SHIFT = 25; // 25 pages/shift (250 bids) + 2 front latest pages = up to 270 bids/shift!
+        const PAGES_PER_SLICE_SHIFT = 15; // Polite 15 slice pages + 2 front pages = up to 170 bids/shift (safe under GeM WAF!)
         console.log(`📍 Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
 
         const fetchRes = await page.evaluate(async (tok, slice, startPage, pageCount) => {
             const collected = [];
             let numFound = 0;
             let emptyStreak = 0;
+            let rateLimited = false;
+            let rateLimitStatus = 0;
+
+            const jitter = (min, max) => new Promise(r => setTimeout(r, min + Math.floor(Math.random() * (max - min))));
 
             async function fetchOne(p, sObj) {
                 const payload = {
@@ -205,6 +236,11 @@ async function harvestLiveTenders() {
                         },
                         body: formBody.toString()
                     });
+                    if (r.status === 403 || r.status === 429 || r.status === 503) {
+                        rateLimited = true;
+                        rateLimitStatus = r.status;
+                        return null;
+                    }
                     const j = await r.json();
                     return j.response?.response || null;
                 } catch (e) {
@@ -214,16 +250,18 @@ async function harvestLiveTenders() {
 
             // Always grab newest 2 pages from unfiltered Latest_All for real-time freshness
             for (const fp of [1, 2]) {
+                if (rateLimited) break;
                 const resp = await fetchOne(fp, { searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' });
                 if (resp?.numFound && resp.numFound > numFound) numFound = resp.numFound;
                 if (resp?.docs?.length) collected.push(...resp.docs);
-                await new Promise(r => setTimeout(r, 120));
+                await jitter(650, 1250);
             }
 
-            // Now deep-harvest current slice
+            // Now deep-harvest current slice with polite randomized human-like pacing (700-1350 ms)
             let sliceNumFound = 0;
             let lastFetchedPage = startPage;
             for (let offset = 0; offset < pageCount; offset++) {
+                if (rateLimited) break;
                 const p = startPage + offset;
                 lastFetchedPage = p;
                 const resp = await fetchOne(p, slice);
@@ -236,10 +274,18 @@ async function harvestLiveTenders() {
                     emptyStreak++;
                     if (emptyStreak >= 2) break;
                 }
-                await new Promise(r => setTimeout(r, 130));
+                await jitter(700, 1350);
             }
-            return { collected, numFound, sliceNumFound, lastFetchedPage, reachedEnd: emptyStreak >= 2 };
+            return { collected, numFound, sliceNumFound, lastFetchedPage, reachedEnd: emptyStreak >= 2, rateLimited, rateLimitStatus };
         }, csrfToken, activeSlice, currentPage, PAGES_PER_SLICE_SHIFT);
+
+        if (fetchRes.rateLimited) {
+            cursor.cooldown_until = Date.now() + 15 * 60 * 1000;
+            saveCursor(cursor);
+            console.warn(`🛡️ [Anti-Block] GeM returned HTTP ${fetchRes.rateLimitStatus}! Entering polite 15-min cooldown automatically.`);
+        } else {
+            cursor.cooldown_until = 0;
+        }
 
         const docs = fetchRes.collected || [];
         if (fetchRes.numFound > 0) cursor.gem_live_numFound = fetchRes.numFound;
@@ -248,10 +294,12 @@ async function harvestLiveTenders() {
         if (docs && docs.length > 0) {
             let batchFresh = 0;
             for (const doc of docs) {
-                const id = doc.id;
-                const bid_no = doc.b_bid_number ? doc.b_bid_number[0] : `GEM/${id}`;
+                const id = String(doc.id || '').trim();
+                const bid_no = String(doc.b_bid_number ? doc.b_bid_number[0] : `GEM/${id}`).trim();
+                const kBid = bid_no.toUpperCase();
+                const kId = id.toUpperCase();
 
-                if (knownKeys.has(String(bid_no)) || knownKeys.has(String(id))) {
+                if (!kBid || knownKeys.has(kBid) || (kId && knownKeys.has(kId))) {
                     continue;
                 }
 
@@ -291,8 +339,8 @@ async function harvestLiveTenders() {
                 };
 
                 existingDb.unshift(tenderObj);
-                knownKeys.add(String(bid_no));
-                knownKeys.add(String(id));
+                knownKeys.add(kBid);
+                if (kId) knownKeys.add(kId);
                 freshTendersCount++;
                 batchFresh++;
             }

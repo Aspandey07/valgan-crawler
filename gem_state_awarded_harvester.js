@@ -17,9 +17,11 @@ const storage = require('./storage');
 const fs = require('fs');
 const path = require('path');
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 2; // Polite 2x concurrency (avoids GeM WAF bursts while running alongside separate GeM Active crawler!)
 const MAX_TARGET_MS = 2.5 * 60 * 1000; // 2.5 minutes max per target per pass
 const MAX_PAGES_PER_PASS = 5; // Up to 50 tenders per target before rotating
+const jitterSleep = (minMs, maxMs) => new Promise(r => setTimeout(r, minMs + Math.floor(Math.random() * (maxMs - minMs))));
+let consecutiveNetworkErrors = 0;
 
 const TARGETS = [
     // --- 0. All-India Real-Time Chronological Stream (All 60+ Ministries) ---
@@ -112,12 +114,12 @@ function ensurePersistedKeySet() {
         if (fs.existsSync(keysFile)) {
             const arr = JSON.parse(fs.readFileSync(keysFile, 'utf8'));
             if (Array.isArray(arr) && arr.length > 0) {
-                persistedKeySet = new Set(arr.map(k => String(k).trim()));
+                persistedKeySet = new Set(arr.map(k => String(k || '').trim().toUpperCase()).filter(Boolean));
                 return persistedKeySet;
             }
         }
         const keys = storage.getAllAwardedKeys();
-        persistedKeySet = (keys && keys.size > 0) ? new Set(Array.from(keys).map(k => String(k).trim())) : new Set();
+        persistedKeySet = (keys && keys.size > 0) ? new Set(Array.from(keys).map(k => String(k || '').trim().toUpperCase()).filter(Boolean)) : new Set();
         return persistedKeySet;
     } catch (e) {
         persistedKeySet = new Set();
@@ -132,7 +134,7 @@ function saveHarvestedBatch(tenders) {
         const uniqueNew = [];
         for (const t of tenders) {
             if (!t || !t.tender_id) continue;
-            const key = String(t.tender_id).trim();
+            const key = String(t.tender_id).trim().toUpperCase();
             if (!key || diskKeys.has(key)) continue;
             diskKeys.add(key);
             // Attach verifiable official GeM notice & award document URLs
@@ -310,11 +312,11 @@ async function harvest() {
                 const totalFound = pageResult.totalFound || 0;
                 pagesCrawledThisPass++;
 
-                // Fast deduplication check
+                // Fast normalized deduplication check
                 const freshDocs = docs.filter(doc => {
-                    const b_id = doc.b_id ? doc.b_id[0] : doc.id;
-                    const bid_no = doc.b_bid_number ? doc.b_bid_number[0] : `GEM/${b_id}`;
-                    return !existingKeys.has(String(bid_no)) && !existingKeys.has(String(b_id));
+                    const b_id = String(doc.b_id ? doc.b_id[0] : doc.id || '').trim().toUpperCase();
+                    const bid_no = String(doc.b_bid_number ? doc.b_bid_number[0] : `GEM/${b_id}`).trim().toUpperCase();
+                    return bid_no && !existingKeys.has(bid_no) && (!b_id || !existingKeys.has(b_id));
                 });
 
                 if (freshDocs.length === 0) {
@@ -390,7 +392,7 @@ async function harvest() {
                     for (const item of chunkResults) {
                         if (item) {
                             batchToSave.push(item);
-                            existingKeys.add(item.tender_id);
+                            existingKeys.add(String(item.tender_id || '').trim().toUpperCase());
                             targetAdded++;
                             grandTotalAdded++;
                             const orgDisplay = (item.department || item.ministry || 'Govt').slice(0, 30);
@@ -398,8 +400,10 @@ async function harvest() {
                         }
                     }
 
-                    await new Promise(r => setTimeout(r, 200));
+                    await jitterSleep(450, 950);
                 }
+
+                consecutiveNetworkErrors = 0;
 
                 if (batchToSave.length > 0) {
                     const writtenCount = saveHarvestedBatch(batchToSave);
@@ -423,10 +427,17 @@ async function harvest() {
             } catch (err) {
                 console.error(`\nError on ${target.name} page ${page}:`, err.message);
                 saveCursor(cursor);
+                consecutiveNetworkErrors++;
+                if (/403|429|503|blocked|denied/i.test(String(err.message || '')) || consecutiveNetworkErrors >= 3) {
+                    const backoffMin = Math.min(20, 5 * Math.pow(2, Math.max(0, consecutiveNetworkErrors - 1)));
+                    console.warn(`🛡️ [Anti-Block Backoff] Pausing GeM Awarded crawler politely for ${backoffMin} mins (errors: ${consecutiveNetworkErrors})...`);
+                    await new Promise(r => setTimeout(r, backoffMin * 60 * 1000));
+                    await crawler.initSession().catch(() => {});
+                }
                 break;
             }
 
-            await new Promise(r => setTimeout(r, 300));
+            await jitterSleep(900, 1600);
         }
 
         console.log(`✅ [${target.name}] Pass complete. Added ${targetAdded} fresh awarded tenders (Current page cursor: ${targetCursor.last_page}).`);
@@ -435,13 +446,13 @@ async function harvest() {
         cursor.total_harvested = (cursor.total_harvested || 0) + targetAdded;
         saveCursor(cursor);
 
-        // Polite pause between organization segments
-        await new Promise(r => setTimeout(r, 1000));
+        // Polite randomized pause between organization segments (3-5 seconds)
+        await jitterSleep(3000, 5000);
     }
 
     console.log(`\n🎉 Full cycle of all ${TARGETS.length} organizations & states finished! Total added in this run: ${grandTotalAdded}. Starting next cycle...\n`);
     // Recursive loop for 24/7 continuous balanced harvesting
-    setTimeout(harvest, 2000);
+    setTimeout(harvest, 10000);
 }
 
 // Start harvesting
