@@ -93,12 +93,14 @@ async function harvestLiveTenders() {
     }
 
     let browser;
+    const tempProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
     try {
         let page;
         for (let attempt = 1; attempt <= 2; attempt++) {
             try {
                 browser = await puppeteer.launch({
                     headless: 'new',
+                    ...(process.platform === 'linux' ? { userDataDir: tempProfileDir } : {}),
                     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
                 });
                 page = await browser.newPage();
@@ -110,7 +112,7 @@ async function harvestLiveTenders() {
                 await new Promise(r => setTimeout(r, 4000));
             }
         }
-        await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36');
+        await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36');
         
         console.log('Connecting to GeM portal...');
         await page.goto('https://bidplus.gem.gov.in/all-bids', { waitUntil: 'networkidle2', timeout: 45000 });
@@ -129,24 +131,28 @@ async function harvestLiveTenders() {
         let currentPage = cursor.page || 1;
         let freshTendersCount = 0;
 
-        // Reset if we have reached page 500+
-        if (currentPage > 500) {
+        // Dynamic upper bound up to 5,000 pages (50,000+ live ongoing GeM bids!)
+        const maxKnownPages = Math.min(5000, Math.max(2500, Number(cursor.max_pages || 4000)));
+        if (currentPage > maxKnownPages) {
             currentPage = 1;
             cursor.cycle = (cursor.cycle || 1) + 1;
         }
 
-        console.log(`📍 Resuming from Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
+        const CURSOR_PAGES_PER_SHIFT = 52; // 3 fresh front pages + 52 deep cursor pages = 550 active bids/shift!
+        console.log(`📍 Resuming from Page ${currentPage}/${maxKnownPages} | Cycle #${cursor.cycle || 1}`);
 
-        // Check pages 1 & 2 every shift for brand-new tenders posted today + 8 cursor pages (up to 100 bids/shift)
-        const targetPages = [1, 2];
-        for (let offset = 0; offset < 8; offset++) {
-            targetPages.push(currentPage + offset);
+        const targetPages = [1, 2, 3];
+        for (let offset = 0; offset < CURSOR_PAGES_PER_SHIFT; offset++) {
+            const p = currentPage + offset;
+            if (p <= maxKnownPages) targetPages.push(p);
         }
         const uniquePages = [...new Set(targetPages)];
-        console.log(`Fetching active pages: ${uniquePages.join(', ')}...`);
+        console.log(`Fetching ${uniquePages.length} GeM active pages (${uniquePages[0]}..${uniquePages[uniquePages.length - 1]})...`);
 
-        const docs = await page.evaluate(async (tok, pages) => {
+        const fetchRes = await page.evaluate(async (tok, pages) => {
             const collected = [];
+            let numFound = 0;
+            let emptyStreak = 0;
             for (const p of pages) {
                 const payload = {
                     page: p,
@@ -173,13 +179,28 @@ async function harvestLiveTenders() {
                         body: formBody.toString()
                     });
                     const j = await r.json();
-                    const pageDocs = j.response?.response?.docs || [];
-                    if (pageDocs.length > 0) collected.push(...pageDocs);
+                    const resp = j.response?.response;
+                    if (resp?.numFound && resp.numFound > numFound) numFound = resp.numFound;
+                    const pageDocs = resp?.docs || [];
+                    if (pageDocs.length > 0) {
+                        collected.push(...pageDocs);
+                        emptyStreak = 0;
+                    } else if (p > 3) {
+                        emptyStreak++;
+                        if (emptyStreak >= 3) break; // Reached real end of ongoing bids
+                    }
                 } catch(e) {}
-                await new Promise(r => setTimeout(r, 150));
+                await new Promise(r => setTimeout(r, 130));
             }
-            return collected;
+            return { collected, numFound, reachedEnd: emptyStreak >= 3 };
         }, csrfToken, uniquePages);
+
+        const docs = fetchRes.collected || [];
+        if (fetchRes.numFound > 0) {
+            cursor.gem_live_numFound = fetchRes.numFound;
+            cursor.max_pages = Math.min(5000, Math.ceil(fetchRes.numFound / 10));
+            console.log(`🏛️ GeM Official Live Ongoing Bids Available: ${fetchRes.numFound.toLocaleString()} (~${cursor.max_pages} pages)`);
+        }
 
         if (docs && docs.length > 0) {
             let batchFresh = 0;
@@ -233,7 +254,8 @@ async function harvestLiveTenders() {
                 batchFresh++;
             }
             console.log(`  -> Retrieved ${docs.length} bids (${batchFresh} fresh added).`);
-            currentPage += 8;
+            currentPage = fetchRes.reachedEnd ? 1 : (currentPage + CURSOR_PAGES_PER_SHIFT);
+            if (fetchRes.reachedEnd) cursor.cycle = (cursor.cycle || 1) + 1;
         }
 
         cursor.page = currentPage;
@@ -253,7 +275,10 @@ async function harvestLiveTenders() {
     } catch (err) {
         console.error('Harvester error:', err.message);
     } finally {
-        if (browser) await browser.close();
+        if (browser) { try { await browser.close(); } catch(e) {} }
+        if (process.platform === 'linux') {
+            try { fs.rmSync(tempProfileDir, { recursive: true, force: true }); } catch(e) {}
+        }
     }
 }
 
