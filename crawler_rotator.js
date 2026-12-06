@@ -24,6 +24,7 @@ const nodeModulesPath = path.join(CRAWLER_DIR, 'node_modules');
 const CRAWLERS = [
     { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
     { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 2 * 60 * 1000 },
+    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 },
     { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 3 * 60 * 1000 },
     { name: 'Zone 1 (East & NE)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone1.js'), durationMs: 2 * 60 * 1000 },
     { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
@@ -102,7 +103,7 @@ async function runShift(crawler) {
                 if (line.includes('Result:') || line.includes('Found') || line.includes('Saved') || 
                     line.includes('New Tenders') || line.includes('Page') || line.includes('Cycle') || 
                     line.includes('Session Start') || line.includes('DB Initialized') || line.includes('Harvesting:') ||
-                    line.includes('Flushing') || line.includes('Success!')) {
+                    line.includes('Flushing') || line.includes('Success!') || line.includes('LIVE_OK') || line.includes('Finished in')) {
                     const cleanMsg = line.slice(0, 140);
                     lastProgressMessage = `[${crawler.name}] ${cleanMsg}`;
                     persistRotatorStatus({ last_progress: lastProgressMessage });
