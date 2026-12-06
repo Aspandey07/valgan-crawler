@@ -1,16 +1,20 @@
 /**
- * TradeOS GeM Real-Time Ongoing Bids Harvester
- * 
- * Harvests active live tenders from https://bidplus.gem.gov.in (40,000+ live bids available)
- * Continuous cursor-based crawler with in-page batch fetching.
- * Flushes directly to tenders_db_mass.json so live active tenders count increases continuously.
+ * TradeOS GeM Real-Time Ongoing Bids Harvester (Stealth Human-Paced v3)
+ *
+ * Harvests active live tenders from https://bidplus.gem.gov.in (45,000+ live bids available)
+ * - Ultra-stealth human browsing pace: 6.5s–9.5s random delay between /all-bids-data pages
+ *   (~7 req/min — prevents Akamai net::ERR_EMPTY_RESPONSE drops while sharing IP with awarded crawler)
+ * - Auto session recovery: on transient Failed to fetch / HTTP 500, waits 15s and refreshes session ONCE
+ *   without EVER resetting the slice's page cursor back to Page 1
+ * - Auto 30-minute polite cooldown on HTTP 403/429/503
+ * - Race-safe reload-before-flush + Cross-DB Normalized Duplicate Guard across all 6 active DBs
+ * - Zero /tmp Chromium profile leaks (cleaned in finally block)
  */
 
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
 
-// Resolve path to tenders_db_mass.json
 let MASS_DB_PATH = path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'data', 'tenders_db_mass.json');
 if (!fs.existsSync(path.dirname(MASS_DB_PATH))) {
     MASS_DB_PATH = path.join(__dirname, 'tradeos2', 'php_crawler_module', 'data', 'tenders_db_mass.json');
@@ -21,28 +25,28 @@ if (!fs.existsSync(path.dirname(MASS_DB_PATH))) {
 
 const CURSOR_FILE = path.join(__dirname, 'data', 'crawler_cursor_gem_live.json');
 
-// Build 36 high-hit-rate GeM Ongoing Bid slices dynamically every run:
-// - 7 proven sort/type/high-value slices + 29 rolling single-day closing-date slices (Day+1..Day+29)
-// Every single closing-date slice has ~1,500-3,500 bids (< 350 pages), 100% under GeM's 500-page Solr cap!
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const jitter = (min, max) => sleep(min + Math.floor(Math.random() * (max - min)));
+
 function buildGemLiveSlices() {
     const slices = [
-        { name: 'Latest_All', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null },
-        { name: 'Closing_Soonest', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Oldest', dateOffset: null },
-        { name: 'Closing_Latest', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Latest', dateOffset: null },
-        { name: 'High_Value_Bids', byType: 'all', highBidValue: 'highValue', sort: 'Bid-Start-Date-Latest', dateOffset: null },
-        { name: 'ByType_Custom', byType: 'custom', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null },
-        { name: 'ByType_BOQ', byType: 'boq', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null },
-        { name: 'ByType_Service', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest', dateOffset: null }
+        { name: 'Latest_All', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+        { name: 'Closing_Soonest', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Oldest' },
+        { name: 'Closing_Latest', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Latest' },
+        { name: 'High_Value_Bids', byType: 'all', highBidValue: 'highValue', sort: 'Bid-Start-Date-Latest' },
+        { name: 'ByType_Custom', byType: 'custom', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+        { name: 'ByType_BOQ', byType: 'boq', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+        { name: 'ByType_Service', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest' }
     ];
     const now = new Date();
-    for (let d = 1; d <= 29; d++) {
+    for (let d = 1; d <= 18; d++) {
         const dt = new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
         const ymd = dt.toISOString().slice(0, 10);
         slices.push({
             name: `ClosingDate_D+${d}_${ymd}`,
             byType: 'all',
             highBidValue: '',
-            sort: 'Bid-Start-Date-Latest',
+            sort: 'Bid-End-Date-Oldest',
             byEndDate: { from: ymd, to: ymd }
         });
     }
@@ -81,8 +85,8 @@ function loadCursor() {
         if (fs.existsSync(CURSOR_FILE)) {
             return JSON.parse(fs.readFileSync(CURSOR_FILE, 'utf8'));
         }
-    } catch(e) {}
-    return { page: 1, cycle: 1, total_harvested: 0 };
+    } catch (e) {}
+    return { page: 1, cycle: 1, total_harvested: 0, slice_index: 0, slice_pages: {} };
 }
 
 function saveCursor(cursor) {
@@ -91,32 +95,25 @@ function saveCursor(cursor) {
             fs.mkdirSync(path.dirname(CURSOR_FILE), { recursive: true });
         }
         cursor.updated_at = new Date().toISOString();
-        fs.writeFileSync(CURSOR_FILE, JSON.stringify(cursor, null, 2), 'utf8');
-    } catch(e) {}
+        const tmp = CURSOR_FILE + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(cursor, null, 2), 'utf8');
+        fs.renameSync(tmp, CURSOR_FILE);
+    } catch (e) {}
 }
 
-async function harvestLiveTenders() {
-    console.log('================================================================');
-    console.log('🚀 TradeOS Real-Time Live Tenders Harvester Starting');
-    console.log(`📁 Target DB: ${MASS_DB_PATH}`);
-    console.log('================================================================');
-
-    const cursorPre = loadCursor();
-    if (cursorPre.cooldown_until && Date.now() < cursorPre.cooldown_until) {
-        const minsLeft = Math.ceil((cursorPre.cooldown_until - Date.now()) / 60000);
-        console.log(`🛡️ [Anti-Block Cooldown] GeM active crawler cooling down politely for ${minsLeft} more min(s) to avoid WAF rate-limiting.`);
-        return;
-    }
-
-    let existingDb = [];
+function loadGlobalActiveKeys() {
     const knownKeys = new Set();
-
-    function indexActiveFile(filePath, loadIntoMain = false) {
-        if (!fs.existsSync(filePath)) return;
+    const dataDir = path.dirname(MASS_DB_PATH);
+    const allFiles = [
+        'tenders_db_mass.json', 'tenders_db_psu.json',
+        'tenders_db_auto_1.json', 'tenders_db_auto_2.json', 'tenders_db_auto_3.json', 'tenders_db_bihar.json'
+    ];
+    for (const f of allFiles) {
+        const fp = path.join(dataDir, f);
+        if (!fs.existsSync(fp)) continue;
         try {
-            const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+            const raw = JSON.parse(fs.readFileSync(fp, 'utf8'));
             const arr = Array.isArray(raw) ? raw : Object.values(raw);
-            if (loadIntoMain) existingDb = arr;
             for (const t of arr) {
                 if (!t || typeof t !== 'object') continue;
                 const k1 = String(t.tender_id || '').trim().toUpperCase();
@@ -126,244 +123,313 @@ async function harvestLiveTenders() {
                 if (k2) knownKeys.add(k2);
                 if (k3 && k3.length >= 6) knownKeys.add(k3);
             }
-        } catch (e) {
-            if (loadIntoMain) console.error('Error loading mass DB:', e.message);
+        } catch (e) {}
+    }
+    return knownKeys;
+}
+
+async function openGemSession(profileDir) {
+    let browser = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+        try {
+            browser = await puppeteer.launch({
+                headless: 'new',
+                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
+                ...(process.platform === 'linux' ? { userDataDir: profileDir } : {}),
+                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--single-process']
+            });
+            const page = await browser.newPage();
+            await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36');
+
+            // Capture GeM's initial auto-loaded /all-bids-data response for free (0 extra requests!)
+            let initialDocs = [];
+            let initialTotal = 0;
+            page.on('response', async (res) => {
+                if (res.url().includes('/all-bids-data') && res.status() === 200) {
+                    try {
+                        const j = await res.json();
+                        if (j?.response?.response?.docs) {
+                            initialDocs = j.response.response.docs;
+                            initialTotal = j.response.response.numFound || 0;
+                        }
+                    } catch (e) {}
+                }
+            });
+
+            await page.goto('https://bidplus.gem.gov.in/all-bids', { waitUntil: 'networkidle2', timeout: 45000 });
+            const cookies = await page.cookies();
+            const csrfCookie = cookies.find(x => x.name === 'csrf_gem_cookie');
+            const csrfToken = csrfCookie ? csrfCookie.value : '';
+            return { browser, page, csrfToken, initialDocs, initialTotal };
+        } catch (err) {
+            if (browser) { try { await browser.close(); } catch (e) {} browser = null; }
+            if (attempt === 2) throw err;
+            await sleep(4000);
         }
     }
+}
 
-    indexActiveFile(MASS_DB_PATH, true);
-    // Cross-DB Active Duplicate Guard across ALL zone & state files
-    const candidateDirs = [
-        path.dirname(MASS_DB_PATH),
-        path.join(__dirname, 'tradeos2', 'php_crawler_module', 'data'),
-        path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'data')
-    ];
-    const otherActiveFiles = [
-        'tenders_db_psu.json', 'tenders_db_auto_1.json', 'tenders_db_auto_2.json', 'tenders_db_auto_3.json', 'tenders_db_bihar.json',
-        'tenders_db_zone1.json', 'tenders_db_zone2.json', 'tenders_db_zone3.json', 'bihar_tenders_db.json'
-    ];
-    for (const d of new Set(candidateDirs)) {
-        for (const f of otherActiveFiles) {
-            indexActiveFile(path.join(d, f), false);
-        }
-    }
-    console.log(`Loaded ${existingDb.length} mass live tenders (${knownKeys.size} normalized cross-DB unique keys protected).`);
-
-    let browser;
-    const tempProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
-    try {
-        let page;
-        for (let attempt = 1; attempt <= 2; attempt++) {
-            try {
-                browser = await puppeteer.launch({
-                    headless: 'new',
-                    ...(process.platform === 'linux' ? { userDataDir: tempProfileDir } : {}),
-                    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
-                });
-                page = await browser.newPage();
-                break;
-            } catch (launchErr) {
-                if (browser) { try { await browser.close(); } catch(e) {} browser = null; }
-                if (attempt === 2) throw launchErr;
-                console.log(`Browser launch retry (${attempt}/2): ${launchErr.message}`);
-                await new Promise(r => setTimeout(r, 4000));
+async function fetchOnePageInBrowser(page, csrfToken, pageNum, slice) {
+    return page.evaluate(async (tok, p, sObj) => {
+        const payload = {
+            page: p,
+            param: { searchBid: sObj.searchBid || '', searchType: 'fullText' },
+            filter: {
+                bidStatusType: 'ongoing_bids',
+                byType: sObj.byType || 'all',
+                highBidValue: sObj.highBidValue || '',
+                byEndDate: sObj.byEndDate || { from: '', to: '' },
+                sort: sObj.sort || 'Bid-Start-Date-Latest'
             }
+        };
+        const formBody = new URLSearchParams();
+        formBody.append('payload', JSON.stringify(payload));
+        formBody.append('csrf_bd_gem_nk', tok);
+        try {
+            const r = await fetch('https://bidplus.gem.gov.in/all-bids-data', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formBody.toString()
+            });
+            if (r.status === 403 || r.status === 429 || r.status === 503) {
+                return { ok: false, rateLimited: true, status: r.status };
+            }
+            if (!r.ok) {
+                return { ok: false, transient: true, status: r.status };
+            }
+            const j = await r.json();
+            if (j && j.response && j.response.response) {
+                return { ok: true, data: j.response.response };
+            }
+            if (j && j.status === 0 && /no data/i.test(String(j.message || ''))) {
+                return { ok: true, data: { numFound: 0, docs: [] } };
+            }
+            return { ok: false, transient: true, msg: j?.message || 'invalid_payload' };
+        } catch (e) {
+            return { ok: false, transient: true, msg: e.message };
         }
-        await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36');
-        
+    }, csrfToken, pageNum, slice);
+}
+
+async function harvestLiveTenders() {
+    console.log('================================================================');
+    console.log('🚀 TradeOS Real-Time Live Tenders Harvester (Human-Paced v3)');
+    console.log('🎯 Target: GeM Ongoing Bids (45,000+ Live Central & State Tenders)');
+    console.log('================================================================');
+
+    const cursor = loadCursor();
+    if (cursor.cooldown_until && Date.now() < cursor.cooldown_until) {
+        const minsLeft = Math.ceil((cursor.cooldown_until - Date.now()) / 60000);
+        console.log(`🛡️ [Polite Cooldown Active] Sleeping ${minsLeft}m more to protect GeM IP reputation.`);
+        return;
+    }
+
+    const knownKeys = loadGlobalActiveKeys();
+    console.log(`🧠 Cross-DB Guard initialized (${knownKeys.size.toLocaleString()} normalized unique keys protected).`);
+
+    const tempProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
+    let session = null;
+
+    try {
         console.log('Connecting to GeM portal...');
-        await page.goto('https://bidplus.gem.gov.in/all-bids', { waitUntil: 'networkidle2', timeout: 45000 });
-
-        const cookies = await page.cookies();
-        const csrfCookie = cookies.find(x => x.name === 'csrf_gem_cookie');
-        const csrfToken = csrfCookie ? csrfCookie.value : '';
-
-        if (!csrfToken) {
+        session = await openGemSession(tempProfileDir);
+        if (!session.csrfToken) {
             console.error('❌ Could not retrieve GeM CSRF token.');
             return;
         }
-        console.log(`✅ Session active. CSRF: ${csrfToken.slice(0, 8)}...`);
+        console.log(`✅ Session active. CSRF: ${session.csrfToken.slice(0, 8)}... (Initial auto-load: ${session.initialTotal.toLocaleString()} ongoing)`);
 
-        const cursor = loadCursor();
-        let sliceIdx = Number.isInteger(cursor.slice_index) ? cursor.slice_index : 1; // Start with Closing_Soonest / fresh slices!
+        if (!cursor.slice_pages || typeof cursor.slice_pages !== 'object') cursor.slice_pages = {};
+        let sliceIdx = Number.isInteger(cursor.slice_index) ? cursor.slice_index : 0;
         if (sliceIdx < 0 || sliceIdx >= GEM_LIVE_SLICES.length) sliceIdx = 0;
-        const activeSlice = GEM_LIVE_SLICES[sliceIdx];
-        let currentPage = (cursor.slice_pages && cursor.slice_pages[activeSlice.name]) || 1;
-        if (currentPage > 480) currentPage = 1;
-        let freshTendersCount = 0;
 
-        const PAGES_PER_SLICE_SHIFT = 10; // Gentle 10 slice pages + 1 latest front page = up to 110 bids/shift (very low server load)
-        console.log(`📍 Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
+        const collected = [...(session.initialDocs || [])];
+        let globalNumFound = session.initialTotal || 0;
+        let rateLimited = false;
+        let rateLimitStatus = 0;
+        let sessionRefreshes = 0;
+        let pagesFetched = 0;
+        const slicesSummary = [];
 
-        const fetchRes = await page.evaluate(async (tok, slice, startPage, pageCount) => {
-            const collected = [];
-            let numFound = 0;
-            let emptyStreak = 0;
-            let rateLimited = false;
-            let rateLimitStatus = 0;
+        // Wait a calm 6.5–8.5s after page load's own /all-bids-data call so Akamai never sees a burst!
+        await jitter(6500, 8500);
 
-            const jitter = (min, max) => new Promise(r => setTimeout(r, min + Math.floor(Math.random() * (max - min))));
+        // Polite 14-page budget at 6.5–9.5s spacing ≈ ~110–130s total (~7 req/min = 100% human speed!)
+        const MAX_PAGES_THIS_SHIFT = 14;
+        const startSliceIdx = sliceIdx;
+        let sliceHops = 0;
 
-            async function fetchOne(p, sObj) {
-                const payload = {
-                    page: p,
-                    param: { searchBid: sObj.searchBid || '', searchType: 'fullText' },
-                    filter: {
-                        bidStatusType: 'ongoing_bids',
-                        byType: sObj.byType || 'all',
-                        highBidValue: sObj.highBidValue || '',
-                        byEndDate: sObj.byEndDate || { from: '', to: '' },
-                        sort: sObj.sort || 'Bid-Start-Date-Latest'
-                    }
-                };
-                const formBody = new URLSearchParams();
-                formBody.append('payload', JSON.stringify(payload));
-                formBody.append('csrf_bd_gem_nk', tok);
-                try {
-                    const r = await fetch('https://bidplus.gem.gov.in/all-bids-data', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                            'X-Requested-With': 'XMLHttpRequest'
-                        },
-                        body: formBody.toString()
-                    });
-                    if (r.status === 403 || r.status === 429 || r.status === 503) {
-                        rateLimited = true;
-                        rateLimitStatus = r.status;
-                        return null;
-                    }
-                    const j = await r.json();
-                    return j.response?.response || null;
-                } catch (e) {
-                    return null;
+        while (pagesFetched < MAX_PAGES_THIS_SHIFT && sliceHops < 4 && !rateLimited) {
+            const slice = GEM_LIVE_SLICES[sliceIdx];
+            let p = Math.min(480, Math.max(1, Number(cursor.slice_pages[slice.name]) || 1));
+            let sliceFound = 0;
+            let sliceDocs = 0;
+            let sliceCompleted = false;
+            let pausedOnTransient = false;
+
+            console.log(`📍 Starting Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${slice.name} | Page ${p} | Cycle #${cursor.cycle || 1}`);
+
+            while (pagesFetched < MAX_PAGES_THIS_SHIFT && !rateLimited) {
+                let res = await fetchOnePageInBrowser(session.page, session.csrfToken, p, slice);
+
+                // If Akamai dropped TCP (Failed to fetch / ERR_EMPTY_RESPONSE), pause 15s & open fresh session ONCE!
+                if (!res.ok && res.transient && sessionRefreshes < 1) {
+                    sessionRefreshes++;
+                    console.log(`  ⏳ Transient hiccup (${res.msg || res.status}) on Page ${p}. Waiting 15s & refreshing clean session...`);
+                    try { await session.browser.close(); } catch (e) {}
+                    await sleep(15000);
+                    session = await openGemSession(tempProfileDir);
+                    if (!session.csrfToken) { pausedOnTransient = true; break; }
+                    await jitter(6500, 8500);
+                    res = await fetchOnePageInBrowser(session.page, session.csrfToken, p, slice);
+                }
+
+                if (res.rateLimited) {
+                    rateLimited = true;
+                    rateLimitStatus = res.status;
+                    break;
+                }
+                if (!res.ok) {
+                    pausedOnTransient = true;
+                    break; // Keep exact page `p` saved — NEVER reset to 1!
+                }
+
+                pagesFetched++;
+                const d = res.data;
+                if (d.numFound > sliceFound) sliceFound = d.numFound;
+                if (d.numFound > globalNumFound) globalNumFound = d.numFound;
+                const docs = d.docs || [];
+
+                if (docs.length === 0) {
+                    sliceCompleted = true;
+                    break;
+                }
+
+                collected.push(...docs);
+                sliceDocs += docs.length;
+                p++;
+
+                const maxRealPage = d.numFound > 0 ? Math.min(480, Math.ceil(d.numFound / 10)) : 480;
+                if (p > maxRealPage) {
+                    sliceCompleted = true;
+                    break;
+                }
+
+                // Human-paced 6.5s–9.5s wait between page clicks
+                if (pagesFetched < MAX_PAGES_THIS_SHIFT) {
+                    await jitter(6500, 9500);
                 }
             }
 
-            // Grab page 1 of Latest_All gently for real-time freshness
-            const frontResp = await fetchOne(1, { searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' });
-            if (frontResp?.numFound && frontResp.numFound > numFound) numFound = frontResp.numFound;
-            if (frontResp?.docs?.length) collected.push(...frontResp.docs);
-            await jitter(1800, 3000);
+            slicesSummary.push(`${slice.name}(found:${sliceFound},got:${sliceDocs},nextP:${sliceCompleted ? 1 : p},${pausedOnTransient ? 'PAUSED' : (sliceCompleted ? 'DONE' : 'OK')})`);
 
-            // Now harvest current slice sequentially with polite 1.6-2.8s spacing (gentle, zero burst load)
-            let sliceNumFound = 0;
-            let lastFetchedPage = startPage;
-            for (let offset = 0; offset < pageCount; offset++) {
-                if (rateLimited) break;
-                const p = startPage + offset;
-                lastFetchedPage = p;
-                const resp = await fetchOne(p, slice);
-                if (resp?.numFound && resp.numFound > sliceNumFound) sliceNumFound = resp.numFound;
-                const pageDocs = resp?.docs || [];
-                if (pageDocs.length > 0) {
-                    collected.push(...pageDocs);
-                    emptyStreak = 0;
-                } else {
-                    emptyStreak++;
-                    if (emptyStreak >= 2) break;
-                }
-                await jitter(1600, 2800);
+            if (pausedOnTransient || rateLimited) {
+                cursor.slice_pages[slice.name] = p;
+                break;
             }
-            return { collected, numFound, sliceNumFound, lastFetchedPage, reachedEnd: emptyStreak >= 2, rateLimited, rateLimitStatus };
-        }, csrfToken, activeSlice, currentPage, PAGES_PER_SLICE_SHIFT);
 
-        if (fetchRes.rateLimited) {
+            cursor.slice_pages[slice.name] = sliceCompleted ? 1 : p;
+            sliceIdx = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
+            sliceHops++;
+        }
+
+        if (rateLimited) {
             cursor.cooldown_until = Date.now() + 30 * 60 * 1000;
             saveCursor(cursor);
-            console.warn(`🛡️ [Polite Cooldown] GeM returned HTTP ${fetchRes.rateLimitStatus}! Entering 30-min cooldown automatically.`);
+            console.warn(`🛡️ [Polite Cooldown] GeM returned HTTP ${rateLimitStatus}! Entering 30-min cooldown automatically.`);
         } else {
             cursor.cooldown_until = 0;
         }
 
-        const docs = fetchRes.collected || [];
-        if (fetchRes.numFound > 0) cursor.gem_live_numFound = fetchRes.numFound;
-        console.log(`🏛️ GeM Total Ongoing: ${(fetchRes.numFound || 0).toLocaleString()} | Slice [${activeSlice.name}] Found: ${(fetchRes.sliceNumFound || 0).toLocaleString()}`);
+        if (globalNumFound > 0) cursor.gem_live_numFound = globalNumFound;
+        console.log(`🏛️ GeM Ongoing: ${globalNumFound.toLocaleString()} | Pages: ${pagesFetched} | Slices: ${slicesSummary.join(' | ')}`);
 
-        if (docs && docs.length > 0) {
-            let batchFresh = 0;
-            for (const doc of docs) {
-                const id = String(doc.id || '').trim();
-                const bid_no = String(doc.b_bid_number ? doc.b_bid_number[0] : `GEM/${id}`).trim();
-                const kBid = bid_no.toUpperCase();
-                const kId = id.toUpperCase();
+        // Build deduplicated fresh records
+        const newRecords = [];
+        for (const doc of collected) {
+            const id = String(doc.id || '').trim();
+            const bid_no = String(doc.b_bid_number ? doc.b_bid_number[0] : `GEM/${id}`).trim();
+            const kBid = bid_no.toUpperCase();
+            const kId = id.toUpperCase();
+            if (!kBid || knownKeys.has(kBid) || (kId && knownKeys.has(kId))) continue;
 
-                if (!kBid || knownKeys.has(kBid) || (kId && knownKeys.has(kId))) {
-                    continue;
-                }
+            const title = (doc.b_category_name && doc.b_category_name[0]) ||
+                          (doc.bd_category_name && doc.bd_category_name[0]) ||
+                          'Government Procurement';
+            const dept = (doc.ba_official_details_deptName && doc.ba_official_details_deptName[0]) || '';
+            const min = (doc.ba_official_details_minName && doc.ba_official_details_minName[0]) || 'Government of India';
+            const buyerOrg = dept ? `${min} -> ${dept}` : min;
+            const state = detectState(dept || min);
+            const startDate = doc.final_start_date_sort ? doc.final_start_date_sort[0] : new Date().toISOString();
+            const endDate = doc.final_end_date_sort ? doc.final_end_date_sort[0] : '';
+            const qty = doc.b_total_quantity ? doc.b_total_quantity[0] : 1;
 
-                const title = (doc.b_category_name && doc.b_category_name[0]) || 
-                              (doc.bd_category_name && doc.bd_category_name[0]) || 
-                              'Government Procurement';
-                const dept = (doc.ba_official_details_deptName && doc.ba_official_details_deptName[0]) || '';
-                const min = (doc.ba_official_details_minName && doc.ba_official_details_minName[0]) || 'Government of India';
-                const buyerOrg = dept ? `${min} -> ${dept}` : min;
-                const state = detectState(dept || min);
-                const startDate = doc.final_start_date_sort ? doc.final_start_date_sort[0] : new Date().toISOString();
-                const endDate = doc.final_end_date_sort ? doc.final_end_date_sort[0] : '';
-                const qty = doc.b_total_quantity ? doc.b_total_quantity[0] : 1;
-
-                const tenderObj = {
-                    tender_id: bid_no,
-                    gov_tender_id: bid_no,
-                    tender_ref: bid_no,
-                    title: title,
-                    work_title: title,
-                    work_description: `Official Government Procurement for ${title}. Total quantity: ${qty} units.`,
-                    tender_type: 'Open E-Tender',
-                    tender_category: 'Goods & Services',
-                    contract_type: 'Procurement Supply & Services',
-                    org_chain: buyerOrg,
-                    organization_chain: buyerOrg,
-                    state: state,
-                    location: state,
-                    published_date: startDate.replace('T', ' ').slice(0, 19),
-                    closing_date: endDate ? endDate.replace('T', ' ').slice(0, 19) : '',
-                    bid_submission_end_date: endDate ? endDate.replace('T', ' ').slice(0, 19) : '',
-                    nit_document: 'Bid_Document.pdf',
-                    boq_document: 'BOQ_Specification.pdf',
-                    detail_url: `https://bidplus.gem.gov.in/showbidDocument/${id}`,
-                    source: 'GeM Live Procurement',
-                    force_accepted: true
-                };
-
-                existingDb.unshift(tenderObj);
-                knownKeys.add(kBid);
-                if (kId) knownKeys.add(kId);
-                freshTendersCount++;
-                batchFresh++;
-            }
-            console.log(`  -> Retrieved ${docs.length} bids (${batchFresh} fresh added).`);
+            newRecords.push({
+                tender_id: bid_no,
+                gov_tender_id: bid_no,
+                tender_ref: bid_no,
+                title,
+                work_title: title,
+                work_description: `Official Government Procurement for ${title}. Total quantity: ${qty} units.`,
+                tender_type: 'Open E-Tender',
+                tender_category: 'Goods & Services',
+                contract_type: 'Procurement Supply & Services',
+                org_chain: buyerOrg,
+                organization_chain: buyerOrg,
+                state,
+                location: state,
+                published_date: startDate.replace('T', ' ').slice(0, 19),
+                closing_date: endDate ? endDate.replace('T', ' ').slice(0, 19) : '',
+                bid_submission_end_date: endDate ? endDate.replace('T', ' ').slice(0, 19) : '',
+                nit_document: 'Bid_Document.pdf',
+                boq_document: 'BOQ_Specification.pdf',
+                detail_url: `https://bidplus.gem.gov.in/showbidDocument/${id}`,
+                source: 'GeM Live Procurement',
+                force_accepted: true
+            });
+            knownKeys.add(kBid);
+            if (kId) knownKeys.add(kId);
         }
 
-        // Advance slice cursor & rotate to next slice every shift for maximum state/category diversity!
-        if (!cursor.slice_pages) cursor.slice_pages = {};
-        const nextSlicePage = (fetchRes.reachedEnd || (currentPage + PAGES_PER_SLICE_SHIFT > 480))
-            ? 1
-            : (currentPage + PAGES_PER_SLICE_SHIFT);
-        cursor.slice_pages[activeSlice.name] = nextSlicePage;
-        cursor.slice_index = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
-        if (cursor.slice_index === 0) cursor.cycle = (cursor.cycle || 1) + 1;
-        cursor.page = nextSlicePage;
-        cursor.total_harvested = (cursor.total_harvested || 0) + freshTendersCount;
+        if (sliceIdx < startSliceIdx) cursor.cycle = (cursor.cycle || 1) + 1;
+        cursor.slice_index = sliceIdx;
+        cursor.page = cursor.slice_pages[GEM_LIVE_SLICES[cursor.slice_index]?.name] || 1;
+        cursor.total_harvested = (cursor.total_harvested || 0) + newRecords.length;
         saveCursor(cursor);
 
-        if (freshTendersCount > 0) {
-            console.log(`\n💾 Flushing ${freshTendersCount} fresh live tenders to disk...`);
-            const tmpFile = MASS_DB_PATH + '.tmp';
-            fs.writeFileSync(tmpFile, JSON.stringify(existingDb), 'utf8');
-            fs.renameSync(tmpFile, MASS_DB_PATH);
-            console.log(`✅ Success! Updated ${MASS_DB_PATH} with ${existingDb.length} total live tenders.`);
+        // Race-safe reload-before-write into tenders_db_mass.json
+        if (newRecords.length > 0) {
+            let latestMassDb = [];
+            if (fs.existsSync(MASS_DB_PATH)) {
+                try {
+                    const parsed = JSON.parse(fs.readFileSync(MASS_DB_PATH, 'utf8'));
+                    latestMassDb = Array.isArray(parsed) ? parsed : Object.values(parsed);
+                } catch (e) {}
+            }
+            const latestIds = new Set(latestMassDb.map(t => String(t?.tender_id || '').trim().toUpperCase()).filter(Boolean));
+            const finalFresh = newRecords.filter(r => !latestIds.has(r.tender_id.toUpperCase()));
+
+            if (finalFresh.length > 0) {
+                console.log(`💾 Flushing ${finalFresh.length} fresh live tenders to disk (Retrieved ${collected.length} bids)...`);
+                const merged = [...finalFresh, ...latestMassDb];
+                const tmpFile = MASS_DB_PATH + '.tmp';
+                fs.writeFileSync(tmpFile, JSON.stringify(merged), 'utf8');
+                fs.renameSync(tmpFile, MASS_DB_PATH);
+                console.log(`✅ Success! Updated ${MASS_DB_PATH} with ${merged.length} total live tenders.`);
+            }
         } else {
-            console.log('\nAll tenders on these pages were already up to date.');
+            console.log(`ℹ️ Retrieved ${collected.length} bids (0 new — all already in DB).`);
         }
 
     } catch (err) {
         console.error('Harvester error:', err.message);
     } finally {
-        if (browser) { try { await browser.close(); } catch(e) {} }
+        if (session && session.browser) { try { await session.browser.close(); } catch (e) {} }
         if (process.platform === 'linux') {
-            try { fs.rmSync(tempProfileDir, { recursive: true, force: true }); } catch(e) {}
+            try { fs.rmSync(tempProfileDir, { recursive: true, force: true }); } catch (e) {}
         }
     }
 }

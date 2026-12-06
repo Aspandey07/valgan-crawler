@@ -24,13 +24,17 @@ const nodeModulesPath = path.join(CRAWLER_DIR, 'node_modules');
 const CRAWLERS = [
     { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
     { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'Zone 1 (East & NE)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone1.js'), durationMs: 2 * 60 * 1000 },
     { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'Zone 2 (North & Central)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone2.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'Zone 3 (South & West)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone3.js'), durationMs: 2 * 60 * 1000 }
+    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
+    { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000 }
+];
+
+// Legacy NIC State Zones (currently maintenance/CAPTCHA-gated): checked periodically every 8 full cycles (~75-90 mins)
+const LEGACY_WATCHDOG_CRAWLERS = [
+    { name: 'Zone 1 (East & NE Watchdog)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone1.js'), durationMs: 90 * 1000 },
+    { name: 'Zone 2 (North & Central Watchdog)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone2.js'), durationMs: 90 * 1000 },
+    { name: 'Zone 3 (South & West Watchdog)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone3.js'), durationMs: 90 * 1000 }
 ];
 
 const STATUS_FILE = path.join(__dirname, 'data', 'crawler_rotator_status.json');
@@ -103,7 +107,8 @@ async function runShift(crawler) {
                 if (line.includes('Result:') || line.includes('Found') || line.includes('Saved') || 
                     line.includes('New Tenders') || line.includes('Page') || line.includes('Cycle') || 
                     line.includes('Session Start') || line.includes('DB Initialized') || line.includes('Harvesting:') ||
-                    line.includes('Flushing') || line.includes('Success!') || line.includes('LIVE_OK') || line.includes('Finished in')) {
+                    line.includes('Flushing') || line.includes('Success!') || line.includes('LIVE_OK') || line.includes('Finished in') ||
+                    line.includes('GeM Ongoing:') || line.includes('Starting Slice') || line.includes('Cooldown')) {
                     const cleanMsg = line.slice(0, 140);
                     lastProgressMessage = `[${crawler.name}] ${cleanMsg}`;
                     persistRotatorStatus({ last_progress: lastProgressMessage });
@@ -161,6 +166,7 @@ async function startRotation() {
     log(`🛡️ 1-vCPU Safe Mode Active: Single-process shifts to keep RAM & CPU free`);
     log(`================================================================`);
 
+    let completedFullCycles = 0;
     while (true) {
         const crawler = CRAWLERS[currentIndex];
         try {
@@ -171,8 +177,20 @@ async function startRotation() {
 
         currentIndex = (currentIndex + 1) % CRAWLERS.length;
 
-        log(`💤 Pause 3s before next shift...`);
-        await new Promise(r => setTimeout(r, 3000));
+        // Every 8 full primary cycles (~75-90 mins), run a brief watchdog check on legacy NIC Zones 1-3
+        if (currentIndex === 0) {
+            completedFullCycles++;
+            if (completedFullCycles % 8 === 0) {
+                log(`🔍 Periodic Legacy NIC Zone Watchdog (Cycle #${completedFullCycles})...`);
+                for (const w of LEGACY_WATCHDOG_CRAWLERS) {
+                    try { await runShift(w); } catch (e) {}
+                    await new Promise(r => setTimeout(r, 3000));
+                }
+            }
+        }
+
+        log(`💤 Polite pause 8s before next shift...`);
+        await new Promise(r => setTimeout(r, 8000));
     }
 }
 
