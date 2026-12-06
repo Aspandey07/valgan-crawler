@@ -31,24 +31,24 @@ const GEM_LIVE_SLICES = [
     { name: 'Service_Bids', searchBid: '', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
     { name: 'BOQ_Bids', searchBid: '', byType: 'boq', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
     { name: 'Custom_Bids', searchBid: '', byType: 'custom', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Maharashtra', searchBid: 'Maharashtra', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Uttar_Pradesh', searchBid: 'Uttar Pradesh', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Bihar', searchBid: 'Bihar', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Gujarat', searchBid: 'Gujarat', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Rajasthan', searchBid: 'Rajasthan', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Tamil_Nadu', searchBid: 'Tamil Nadu', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Karnataka', searchBid: 'Karnataka', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_West_Bengal', searchBid: 'West Bengal', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Madhya_Pradesh', searchBid: 'Madhya Pradesh', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Delhi', searchBid: 'Delhi', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Haryana', searchBid: 'Haryana', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Punjab', searchBid: 'Punjab', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Odisha', searchBid: 'Odisha', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Telangana', searchBid: 'Telangana', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Andhra_Pradesh', searchBid: 'Andhra Pradesh', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Kerala', searchBid: 'Kerala', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Assam', searchBid: 'Assam', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
-    { name: 'State_Jharkhand', searchBid: 'Jharkhand', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Computer_IT', searchBid: 'Computer', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Printer_Office', searchBid: 'Printer', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Furniture', searchBid: 'Furniture', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Vehicle_Hiring', searchBid: 'Vehicle', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Cable_Wire', searchBid: 'Cable', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Battery_UPS', searchBid: 'Battery', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_CCTV_Camera', searchBid: 'Camera', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Pump_Motor', searchBid: 'Pump', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Pipe_Plumbing', searchBid: 'Pipe', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Hospital_Lab', searchBid: 'Hospital', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Water_Supply', searchBid: 'Water', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_LED_Lighting', searchBid: 'LED', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_AC_HVAC', searchBid: 'Air Conditioner', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Generator_DG', searchBid: 'Generator', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Security_Guard', searchBid: 'Security', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Cleaning_Sanitation', searchBid: 'Cleaning', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Software_AMC', searchBid: 'Software', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Supply_Goods', searchBid: 'Supply', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
     { name: 'Sector_Construction', searchBid: 'Construction', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
     { name: 'Sector_Civil', searchBid: 'Civil', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
     { name: 'Sector_Electrical', searchBid: 'Electrical', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
@@ -149,7 +149,10 @@ async function harvestLiveTenders() {
         path.join(__dirname, 'tradeos2', 'php_crawler_module', 'data'),
         path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'data')
     ];
-    const otherActiveFiles = ['tenders_db_zone1.json', 'tenders_db_zone2.json', 'tenders_db_zone3.json', 'bihar_tenders_db.json'];
+    const otherActiveFiles = [
+        'tenders_db_auto_1.json', 'tenders_db_auto_2.json', 'tenders_db_auto_3.json', 'tenders_db_bihar.json',
+        'tenders_db_zone1.json', 'tenders_db_zone2.json', 'tenders_db_zone3.json', 'bihar_tenders_db.json'
+    ];
     for (const d of new Set(candidateDirs)) {
         for (const f of otherActiveFiles) {
             indexActiveFile(path.join(d, f), false);
