@@ -20,8 +20,46 @@ if (!fs.existsSync(path.dirname(MASS_DB_PATH))) {
 }
 
 const CURSOR_FILE = path.join(__dirname, 'data', 'crawler_cursor_gem_live.json');
-const BATCHES = 3;        // 3 batches
-const PAGES_PER_BATCH = 5; // 5 pages (50 tenders) per batch = 150 tenders per run
+
+// Multi-slice queries unlock ALL 47,000+ live ongoing GeM bids past GeM's 500-page Solr cap!
+const GEM_LIVE_SLICES = [
+    { name: 'Latest_All', searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Closing_Soonest', searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Oldest' },
+    { name: 'Closing_Latest', searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-End-Date-Latest' },
+    { name: 'High_Value_Bids', searchBid: '', byType: 'all', highBidValue: 'highValue', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Product_Bids', searchBid: '', byType: 'product', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Service_Bids', searchBid: '', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'BOQ_Bids', searchBid: '', byType: 'boq', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Custom_Bids', searchBid: '', byType: 'custom', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Maharashtra', searchBid: 'Maharashtra', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Uttar_Pradesh', searchBid: 'Uttar Pradesh', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Bihar', searchBid: 'Bihar', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Gujarat', searchBid: 'Gujarat', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Rajasthan', searchBid: 'Rajasthan', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Tamil_Nadu', searchBid: 'Tamil Nadu', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Karnataka', searchBid: 'Karnataka', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_West_Bengal', searchBid: 'West Bengal', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Madhya_Pradesh', searchBid: 'Madhya Pradesh', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Delhi', searchBid: 'Delhi', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Haryana', searchBid: 'Haryana', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Punjab', searchBid: 'Punjab', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Odisha', searchBid: 'Odisha', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Telangana', searchBid: 'Telangana', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Andhra_Pradesh', searchBid: 'Andhra Pradesh', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Kerala', searchBid: 'Kerala', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Assam', searchBid: 'Assam', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'State_Jharkhand', searchBid: 'Jharkhand', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Construction', searchBid: 'Construction', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Civil', searchBid: 'Civil', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Electrical', searchBid: 'Electrical', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Medical', searchBid: 'Medical', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Solar', searchBid: 'Solar', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Road', searchBid: 'Road', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Steel_Cement', searchBid: 'Steel', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Maintenance', searchBid: 'Maintenance', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Manpower', searchBid: 'Manpower', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' },
+    { name: 'Sector_Equipment', searchBid: 'Equipment', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' }
+];
 
 const STATE_KEYWORDS = [
     ['maharashtra', 'Maharashtra'], ['mumbai', 'Maharashtra'], ['pune', 'Maharashtra'],
@@ -128,47 +166,36 @@ async function harvestLiveTenders() {
         console.log(`✅ Session active. CSRF: ${csrfToken.slice(0, 8)}...`);
 
         const cursor = loadCursor();
-        let currentPage = cursor.page || 1;
+        let sliceIdx = Number.isInteger(cursor.slice_index) ? cursor.slice_index : 1; // Start with Closing_Soonest / fresh slices!
+        if (sliceIdx < 0 || sliceIdx >= GEM_LIVE_SLICES.length) sliceIdx = 0;
+        const activeSlice = GEM_LIVE_SLICES[sliceIdx];
+        let currentPage = (cursor.slice_pages && cursor.slice_pages[activeSlice.name]) || 1;
+        if (currentPage > 480) currentPage = 1;
         let freshTendersCount = 0;
 
-        // Dynamic upper bound up to 5,000 pages (50,000+ live ongoing GeM bids!)
-        const maxKnownPages = Math.min(5000, Math.max(2500, Number(cursor.max_pages || 4000)));
-        if (currentPage > maxKnownPages) {
-            currentPage = 1;
-            cursor.cycle = (cursor.cycle || 1) + 1;
-        }
+        const PAGES_PER_SLICE_SHIFT = 25; // 25 pages/shift (250 bids) + 2 front latest pages = up to 270 bids/shift!
+        console.log(`📍 Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
 
-        const CURSOR_PAGES_PER_SHIFT = 52; // 3 fresh front pages + 52 deep cursor pages = 550 active bids/shift!
-        console.log(`📍 Resuming from Page ${currentPage}/${maxKnownPages} | Cycle #${cursor.cycle || 1}`);
-
-        const targetPages = [1, 2, 3];
-        for (let offset = 0; offset < CURSOR_PAGES_PER_SHIFT; offset++) {
-            const p = currentPage + offset;
-            if (p <= maxKnownPages) targetPages.push(p);
-        }
-        const uniquePages = [...new Set(targetPages)];
-        console.log(`Fetching ${uniquePages.length} GeM active pages (${uniquePages[0]}..${uniquePages[uniquePages.length - 1]})...`);
-
-        const fetchRes = await page.evaluate(async (tok, pages) => {
+        const fetchRes = await page.evaluate(async (tok, slice, startPage, pageCount) => {
             const collected = [];
             let numFound = 0;
             let emptyStreak = 0;
-            for (const p of pages) {
+
+            async function fetchOne(p, sObj) {
                 const payload = {
                     page: p,
-                    param: { searchBid: '', searchType: 'fullText' },
+                    param: { searchBid: sObj.searchBid || '', searchType: 'fullText' },
                     filter: {
                         bidStatusType: 'ongoing_bids',
-                        byType: 'all',
-                        highBidValue: '',
+                        byType: sObj.byType || 'all',
+                        highBidValue: sObj.highBidValue || '',
                         byEndDate: { from: '', to: '' },
-                        sort: 'Bid-Start-Date-Latest'
+                        sort: sObj.sort || 'Bid-Start-Date-Latest'
                     }
                 };
                 const formBody = new URLSearchParams();
                 formBody.append('payload', JSON.stringify(payload));
                 formBody.append('csrf_bd_gem_nk', tok);
-
                 try {
                     const r = await fetch('https://bidplus.gem.gov.in/all-bids-data', {
                         method: 'POST',
@@ -179,28 +206,44 @@ async function harvestLiveTenders() {
                         body: formBody.toString()
                     });
                     const j = await r.json();
-                    const resp = j.response?.response;
-                    if (resp?.numFound && resp.numFound > numFound) numFound = resp.numFound;
-                    const pageDocs = resp?.docs || [];
-                    if (pageDocs.length > 0) {
-                        collected.push(...pageDocs);
-                        emptyStreak = 0;
-                    } else if (p > 3) {
-                        emptyStreak++;
-                        if (emptyStreak >= 3) break; // Reached real end of ongoing bids
-                    }
-                } catch(e) {}
+                    return j.response?.response || null;
+                } catch (e) {
+                    return null;
+                }
+            }
+
+            // Always grab newest 2 pages from unfiltered Latest_All for real-time freshness
+            for (const fp of [1, 2]) {
+                const resp = await fetchOne(fp, { searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' });
+                if (resp?.numFound && resp.numFound > numFound) numFound = resp.numFound;
+                if (resp?.docs?.length) collected.push(...resp.docs);
+                await new Promise(r => setTimeout(r, 120));
+            }
+
+            // Now deep-harvest current slice
+            let sliceNumFound = 0;
+            let lastFetchedPage = startPage;
+            for (let offset = 0; offset < pageCount; offset++) {
+                const p = startPage + offset;
+                lastFetchedPage = p;
+                const resp = await fetchOne(p, slice);
+                if (resp?.numFound && resp.numFound > sliceNumFound) sliceNumFound = resp.numFound;
+                const pageDocs = resp?.docs || [];
+                if (pageDocs.length > 0) {
+                    collected.push(...pageDocs);
+                    emptyStreak = 0;
+                } else {
+                    emptyStreak++;
+                    if (emptyStreak >= 2) break;
+                }
                 await new Promise(r => setTimeout(r, 130));
             }
-            return { collected, numFound, reachedEnd: emptyStreak >= 3 };
-        }, csrfToken, uniquePages);
+            return { collected, numFound, sliceNumFound, lastFetchedPage, reachedEnd: emptyStreak >= 2 };
+        }, csrfToken, activeSlice, currentPage, PAGES_PER_SLICE_SHIFT);
 
         const docs = fetchRes.collected || [];
-        if (fetchRes.numFound > 0) {
-            cursor.gem_live_numFound = fetchRes.numFound;
-            cursor.max_pages = Math.min(5000, Math.ceil(fetchRes.numFound / 10));
-            console.log(`🏛️ GeM Official Live Ongoing Bids Available: ${fetchRes.numFound.toLocaleString()} (~${cursor.max_pages} pages)`);
-        }
+        if (fetchRes.numFound > 0) cursor.gem_live_numFound = fetchRes.numFound;
+        console.log(`🏛️ GeM Total Ongoing: ${(fetchRes.numFound || 0).toLocaleString()} | Slice [${activeSlice.name}] Found: ${(fetchRes.sliceNumFound || 0).toLocaleString()}`);
 
         if (docs && docs.length > 0) {
             let batchFresh = 0;
@@ -254,11 +297,17 @@ async function harvestLiveTenders() {
                 batchFresh++;
             }
             console.log(`  -> Retrieved ${docs.length} bids (${batchFresh} fresh added).`);
-            currentPage = fetchRes.reachedEnd ? 1 : (currentPage + CURSOR_PAGES_PER_SHIFT);
-            if (fetchRes.reachedEnd) cursor.cycle = (cursor.cycle || 1) + 1;
         }
 
-        cursor.page = currentPage;
+        // Advance slice cursor & rotate to next slice every shift for maximum state/category diversity!
+        if (!cursor.slice_pages) cursor.slice_pages = {};
+        const nextSlicePage = (fetchRes.reachedEnd || (currentPage + PAGES_PER_SLICE_SHIFT > 480))
+            ? 1
+            : (currentPage + PAGES_PER_SLICE_SHIFT);
+        cursor.slice_pages[activeSlice.name] = nextSlicePage;
+        cursor.slice_index = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
+        if (cursor.slice_index === 0) cursor.cycle = (cursor.cycle || 1) + 1;
+        cursor.page = nextSlicePage;
         cursor.total_harvested = (cursor.total_harvested || 0) + freshTendersCount;
         saveCursor(cursor);
 
