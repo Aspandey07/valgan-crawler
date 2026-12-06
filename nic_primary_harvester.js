@@ -214,6 +214,7 @@ async function fetchNicUrl(url, cookies = '', referer = '', maxHops = 5) {
         }
 
         const isCaptcha = /enter\s*captcha|captcha\s*text|captchaImage/i.test(html);
+        const isSessionRestricted = /class=["']exceptionBox["']|Your session in the client area has expired|Stale Session|does not support javascript/i.test(html);
         return {
             ok: res.status >= 200 && res.status < 400,
             status: res.status,
@@ -222,6 +223,7 @@ async function fetchNicUrl(url, cookies = '', referer = '', maxHops = 5) {
             html,
             maintenance: false,
             captchaGated: isCaptcha,
+            sessionRestricted: isSessionRestricted,
             error: null
         };
     }
@@ -583,12 +585,18 @@ async function syncAwardedResultsIfPublic(portal, cookies) {
     const resUrl = `${portal.appUrl}?page=ResultOfTenders&service=page`;
     const r = await fetchNicUrl(resUrl, cookies, portal.appUrl);
     if (!r.ok) return { cookies: r.cookies || cookies, status: r.maintenance ? 'UNDER_MAINTENANCE' : 'UNAVAILABLE', added: 0 };
+    if (r.sessionRestricted) {
+        return { cookies: r.cookies, status: 'PUBLIC_DATA_UNAVAILABLE', added: 0 };
+    }
     if (r.captchaGated) {
         return { cookies: r.cookies, status: 'CAPTCHA_PROTECTED_BY_NIC', added: 0 };
     }
 
     // Parse any publicly listed AOC rows without CAPTCHA
     const $ = cheerio.load(r.html);
+    if ($('table#table, table.list_table').length === 0) {
+        return { cookies: r.cookies, status: 'NO_PUBLIC_TABLE_EXPOSED', added: 0 };
+    }
     let keys = new Set();
     try {
         if (fs.existsSync(AWARDED_KEYS_PATH)) {
@@ -665,43 +673,148 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
         }
         const { _orgOpenCounts: _unused, ...cleanLocalStats } = localStatsBefore;
         const prevChecks = Number(prev.maintenance_checks_logged || 0) + 1;
+        const hasRealPrevSync = Boolean(prev.last_successful_sync_at && Number(prev.official_orgs_listed || 0) > 0);
         reconReport.portals[portal.id] = {
             portal_name: portal.name,
             portal_url: portal.origin,
-            verification_status: prev.last_successful_sync_at ? 'PAUSED_PORTAL_MAINTENANCE' : 'UNVERIFIED_WAITING_FOR_NIC_RESTORATION',
+            verification_status: hasRealPrevSync ? 'PAUSED_PORTAL_UNAVAILABLE' : 'UNVERIFIED_WAITING_FOR_NIC_RESTORATION',
             live_status: statusCode,
+            pipeline_stages: {
+                crawler_process_running: true,
+                portal_reachable: false,
+                data_successfully_fetched: false,
+                institution_discovery_completed: false,
+                tender_synchronisation_completed: false,
+                coverage_independently_calculated: false
+            },
             status_message: homeRes.maintenanceMessage || homeRes.error || 'Connection failed',
             last_checked_at: nowIso(),
-            last_successful_sync_at: prev.last_successful_sync_at || null,
+            last_successful_sync_at: hasRealPrevSync ? prev.last_successful_sync_at : null,
             maintenance_checks_logged: prevChecks,
-            official_orgs_listed: prev.official_orgs_listed || 0,
-            official_active_tenders_listed: prev.official_active_tenders_listed || 0,
-            institution_coverage_pct: prev.institution_coverage_pct ?? null,
-            coverage_pct: prev.coverage_pct ?? null,
-            missing_institutions_count: prev.missing_institutions_count ?? null,
-            missing_tenders_total: prev.missing_tenders_total ?? null,
+            official_orgs_listed: hasRealPrevSync ? (prev.official_orgs_listed || 0) : 0,
+            official_active_tenders_listed: hasRealPrevSync ? (prev.official_active_tenders_listed || 0) : 0,
+            institution_coverage_pct: hasRealPrevSync ? (prev.institution_coverage_pct ?? null) : null,
+            coverage_pct: hasRealPrevSync ? (prev.coverage_pct ?? null) : null,
+            missing_institutions_count: hasRealPrevSync ? (prev.missing_institutions_count ?? null) : null,
+            missing_tenders_total: hasRealPrevSync ? (prev.missing_tenders_total ?? null) : null,
             ...cleanLocalStats,
             awarded_sync_status: statusCode,
             corrigenda_last_updated: 0,
             recent_corrigenda_updates: prev.recent_corrigenda_updates || [],
-            missing_institutions: prev.missing_institutions || [],
-            organisations_breakdown: prev.organisations_breakdown || [],
-            sync_history: prev.sync_history || []
+            missing_institutions: hasRealPrevSync ? (prev.missing_institutions || []) : [],
+            organisations_breakdown: hasRealPrevSync ? (prev.organisations_breakdown || []) : [],
+            sync_history: (prev.sync_history || []).filter(h => h && h.orgs_synced_range !== '1-0/0')
         };
         saveReconciliationReport(reconReport);
         return { online: false, added: 0, updated: 0 };
     }
 
-    const list = loadMassDb();
     let cookies = homeRes.cookies;
+
+    // Step 2: Probe FrontEndTendersByOrganisation FIRST BEFORE loading 45 MB DB!
+    // Distinguishes "portal HTTP 200 reachable" from "public institution & tender data actually exposed"!
+    const orgListUrl = `${portal.appUrl}?page=FrontEndTendersByOrganisation&service=page`;
+    const rOrgs = await fetchNicUrl(orgListUrl, cookies, portal.appUrl);
+    if (rOrgs.cookies) cookies = rOrgs.cookies;
+
+    const officialOrgs = [];
+    let officialActiveSum = 0;
+
+    if (rOrgs.ok && rOrgs.html && !rOrgs.sessionRestricted && !rOrgs.captchaGated) {
+        const $orgs = cheerio.load(rOrgs.html);
+        $orgs('table#table tr, table.list_table tr').each((_, tr) => {
+            const tds = $orgs(tr).find('td');
+            if (tds.length < 3) return;
+            const orgName = sanitizeText($orgs(tds[1]).text(), 150);
+            const linkEl = $orgs(tds[2]).find('a').first();
+            const cnt = parseInt(sanitizeText($orgs(tds[2]).text(), 20).replace(/,/g, ''), 10);
+            const href = linkEl.attr('href') || '';
+            if (orgName && !isNaN(cnt) && cnt > 0 && href) {
+                officialActiveSum += cnt;
+                officialOrgs.push({
+                    orgName,
+                    officialCount: cnt,
+                    href: href.startsWith('http') ? href : new URL(href, portal.origin).toString()
+                });
+            }
+        });
+    }
+
+    // STRICT GUARD: Never report ONLINE_SYNCING or VERIFIED_SYNCHRONIZED when 0 organisations/tenders were exposed!
+    if (!rOrgs.ok || rOrgs.sessionRestricted || officialOrgs.length === 0 || officialActiveSum === 0) {
+        const diagReason = rOrgs.maintenance
+            ? (rOrgs.maintenanceMessage || 'NIC Maintenance Notice')
+            : rOrgs.sessionRestricted
+                ? 'Portal HTTP 200 reachable (restricted/login-only shell); FrontEndTendersByOrganisation returned NIC session-expired exceptionBox (0 public institutions exposed)'
+                : rOrgs.captchaGated
+                    ? 'Portal HTTP 200 reachable, but FrontEndTendersByOrganisation is CAPTCHA-gated by NIC'
+                    : `Portal HTTP 200 reachable, but 0 official organisations parsed from FrontEndTendersByOrganisation (status=${rOrgs.status}, error=${rOrgs.error || 'empty table'})`;
+
+        logAudit(`[${portal.id}] PORTAL_REACHABLE_PUBLIC_DATA_UNAVAILABLE: ${diagReason}`);
+
+        const prev = reconReport.portals[portal.id] || {};
+        let localStatsBefore;
+        if (typeof prev.db_total_records === 'number' && prev.db_total_records > 0) {
+            localStatsBefore = {
+                db_total_records: prev.db_total_records,
+                db_open_active: prev.db_open_active || 0,
+                db_distinct_orgs: prev.db_distinct_orgs || 0,
+                db_corrigenda_updated: prev.db_corrigenda_updated || 0,
+                db_cancelled_tracked: prev.db_cancelled_tracked || 0
+            };
+        } else {
+            const listOnce = loadMassDb();
+            localStatsBefore = computeLocalPortalStats(portal.id, listOnce);
+        }
+        const { _orgOpenCounts: _unused2, ...cleanLocalStats2 } = localStatsBefore;
+        const hasRealPrevSync = Boolean(prev.last_successful_sync_at && Number(prev.official_orgs_listed || 0) > 0);
+        const prevChecks = Number(prev.maintenance_checks_logged || 0) + 1;
+
+        reconReport.portals[portal.id] = {
+            portal_name: portal.name,
+            portal_url: portal.origin,
+            verification_status: hasRealPrevSync ? 'PAUSED_PUBLIC_DATA_UNAVAILABLE' : 'UNVERIFIED_PUBLIC_DATA_UNAVAILABLE',
+            live_status: 'PORTAL_REACHABLE_PUBLIC_DATA_UNAVAILABLE',
+            pipeline_stages: {
+                crawler_process_running: true,
+                portal_reachable: true,
+                data_successfully_fetched: false,
+                institution_discovery_completed: false,
+                tender_synchronisation_completed: false,
+                coverage_independently_calculated: false
+            },
+            status_message: diagReason,
+            last_checked_at: nowIso(),
+            last_successful_sync_at: hasRealPrevSync ? prev.last_successful_sync_at : null,
+            maintenance_checks_logged: prevChecks,
+            official_orgs_listed: hasRealPrevSync ? (prev.official_orgs_listed || 0) : 0,
+            official_active_tenders_listed: hasRealPrevSync ? (prev.official_active_tenders_listed || 0) : 0,
+            institution_coverage_pct: hasRealPrevSync ? (prev.institution_coverage_pct ?? null) : null,
+            coverage_pct: hasRealPrevSync ? (prev.coverage_pct ?? null) : null,
+            missing_institutions_count: hasRealPrevSync ? (prev.missing_institutions_count ?? null) : null,
+            missing_tenders_total: hasRealPrevSync ? (prev.missing_tenders_total ?? null) : null,
+            ...cleanLocalStats2,
+            awarded_sync_status: 'PUBLIC_DATA_UNAVAILABLE',
+            corrigenda_last_updated: 0,
+            recent_corrigenda_updates: prev.recent_corrigenda_updates || [],
+            missing_institutions: hasRealPrevSync ? (prev.missing_institutions || []) : [],
+            organisations_breakdown: hasRealPrevSync ? (prev.organisations_breakdown || []) : [],
+            sync_history: (prev.sync_history || []).filter(h => h && h.orgs_synced_range !== '1-0/0')
+        };
+        saveReconciliationReport(reconReport);
+        return { online: false, added: 0, updated: 0 };
+    }
+
+    // Genuine public institutions discovered! Now load DB and execute full paginated sync.
+    const list = loadMassDb();
     const idx = buildDbIndex(list);
     let newlyAdded = 0;
     let detailsEnriched = 0;
 
-    // Step 2: Capture brand-new tenders first via FrontEndLatestActiveTenders
+    // Step 3: Capture brand-new tenders first via FrontEndLatestActiveTenders
     const latestUrl = `${portal.appUrl}?page=FrontEndLatestActiveTenders&service=page`;
     const rLatest = await fetchNicUrl(latestUrl, cookies, portal.appUrl);
-    if (rLatest.ok && rLatest.html && !rLatest.captchaGated) {
+    if (rLatest.ok && rLatest.html && !rLatest.captchaGated && !rLatest.sessionRestricted) {
         cookies = rLatest.cookies;
         const $lat = cheerio.load(rLatest.html);
         const { rows: latestRows } = parseTenderListTable($lat, portal);
@@ -723,38 +836,7 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
         console.log(`  ✨ [${portal.id}] Latest Active Feed checked: ${latestRows.length} notices (${newlyAdded} new).`);
     }
 
-    // Step 3: Fetch ALL Organisations from FrontEndTendersByOrganisation (100% Institution Coverage)
-    const orgListUrl = `${portal.appUrl}?page=FrontEndTendersByOrganisation&service=page`;
-    const rOrgs = await fetchNicUrl(orgListUrl, cookies, portal.appUrl);
-    if (!rOrgs.ok || !rOrgs.html) {
-        const statusCode = rOrgs.maintenance ? 'UNDER_MAINTENANCE' : 'ORG_LIST_UNAVAILABLE';
-        console.log(`⚠️ [${portal.id}] Could not fetch organisation list (${statusCode}).`);
-        return { online: false, added: newlyAdded, updated: 0 };
-    }
-    cookies = rOrgs.cookies;
-
-    const $orgs = cheerio.load(rOrgs.html);
-    const officialOrgs = [];
-    let officialActiveSum = 0;
-
-    $orgs('table#table tr, table.list_table tr').each((_, tr) => {
-        const tds = $orgs(tr).find('td');
-        if (tds.length < 3) return;
-        const orgName = sanitizeText($orgs(tds[1]).text(), 150);
-        const linkEl = $orgs(tds[2]).find('a').first();
-        const cnt = parseInt(sanitizeText($orgs(tds[2]).text(), 20).replace(/,/g, ''), 10);
-        const href = linkEl.attr('href') || '';
-        if (orgName && !isNaN(cnt) && cnt > 0 && href) {
-            officialActiveSum += cnt;
-            officialOrgs.push({
-                orgName,
-                officialCount: cnt,
-                href: href.startsWith('http') ? href : new URL(href, portal.origin).toString()
-            });
-        }
-    });
-
-    console.log(`  📋 [${portal.id}] Official Live Organisations: ${officialOrgs.length} | Official Active Tenders: ${officialActiveSum}`);
+    logAudit(`[${portal.id}] Official Live Organisations Discovered: ${officialOrgs.length} | Official Active Tenders: ${officialActiveSum}`);
 
     if (!cursor.portals[portal.id]) {
         cursor.portals[portal.id] = { org_index: 0, cycle: 1, total_added: 0 };
@@ -880,9 +962,13 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
         : null;
 
     const prevPortal = reconReport.portals[portal.id] || {};
-    const prevHistory = Array.isArray(prevPortal.sync_history) ? prevPortal.sync_history : [];
-    const cycleComplete = endIdx >= officialOrgs.length;
-    const verStatus = (pCur.cycle > 1 || cycleComplete) ? 'VERIFIED_SYNCHRONIZED' : 'SYNCING_INITIAL_CYCLE';
+    const prevHistory = Array.isArray(prevPortal.sync_history)
+        ? prevPortal.sync_history.filter(h => h && h.orgs_synced_range !== '1-0/0')
+        : [];
+    const cycleComplete = officialOrgs.length > 0 && endIdx >= officialOrgs.length;
+    const syncDone = officialOrgs.length > 0 && (pCur.cycle > 1 || cycleComplete);
+    const covCalculated = officialOrgs.length > 0 && officialActiveSum > 0 && covPct !== null && instCovPct !== null;
+    const verStatus = (syncDone && covCalculated) ? 'VERIFIED_SYNCHRONIZED' : 'SYNCING_INITIAL_CYCLE';
 
     const syncEntry = {
         timestamp: nowIso(),
@@ -900,7 +986,15 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
         portal_name: portal.name,
         portal_url: portal.origin,
         verification_status: verStatus,
-        live_status: 'ONLINE_SYNCING',
+        live_status: syncDone ? 'SYNCHRONIZED' : 'ONLINE_SYNCING',
+        pipeline_stages: {
+            crawler_process_running: true,
+            portal_reachable: true,
+            data_successfully_fetched: officialOrgs.length > 0 && officialActiveSum > 0,
+            institution_discovery_completed: officialOrgs.length > 0,
+            tender_synchronisation_completed: syncDone,
+            coverage_independently_calculated: covCalculated
+        },
         status_message: `Synced Orgs ${startIdx + 1}-${endIdx} of ${officialOrgs.length} (Cycle #${pCur.cycle})`,
         last_checked_at: nowIso(),
         last_successful_sync_at: nowIso(),

@@ -456,19 +456,53 @@ function getStageReadinessReport() {
         if (fs.existsSync(p)) loadTest = JSON.parse(fs.readFileSync(p, 'utf8'));
     } catch {}
 
+    const summarizePortal = (p) => {
+        if (!p) {
+            return {
+                live_status: 'UNKNOWN',
+                verification_status: 'UNVERIFIED',
+                pipeline_stages: {
+                    crawler_process_running: false,
+                    portal_reachable: false,
+                    data_successfully_fetched: false,
+                    institution_discovery_completed: false,
+                    tender_synchronisation_completed: false,
+                    coverage_independently_calculated: false
+                }
+            };
+        }
+        return {
+            live_status: p.live_status || 'UNKNOWN',
+            verification_status: p.verification_status || 'UNVERIFIED',
+            official_orgs_listed: p.official_orgs_listed || 0,
+            official_active_tenders_listed: p.official_active_tenders_listed || 0,
+            coverage_pct: p.coverage_pct ?? null,
+            pipeline_stages: p.pipeline_stages || {
+                crawler_process_running: true,
+                portal_reachable: false,
+                data_successfully_fetched: false,
+                institution_discovery_completed: false,
+                tender_synchronisation_completed: false,
+                coverage_independently_calculated: false
+            }
+        };
+    };
+
+    const eprocDone = nicRecon?.portals?.eprocure?.pipeline_stages?.coverage_independently_calculated === true;
+    const etendDone = nicRecon?.portals?.etenders?.pipeline_stages?.coverage_independently_calculated === true;
+
     return {
         platform: 'TradeOS India',
         generated_at: new Date().toISOString(),
         stages: {
             stage_1_technical_acceptance: {
-                code_status: '100%_COMPLETE',
-                verification_status: (nicRecon?.portals?.eprocure?.verification_status === 'VERIFIED_SYNCHRONIZED' &&
-                    nicRecon?.portals?.etenders?.verification_status === 'VERIFIED_SYNCHRONIZED')
-                    ? 'VERIFIED_READY_FOR_DEMO'
-                    : 'WAITING_FOR_NIC_RESTORATION_SYNC',
+                engineering_status: 'CODE_DEPLOYED_AWAITING_PORTAL_VERIFICATION',
+                acceptance_status: (eprocDone && etendDone)
+                    ? 'READY_FOR_INDEPENDENT_VERIFICATION'
+                    : 'UNVERIFIED_PENDING_MANDATORY_NIC_PORTALS',
                 nic_primary_portals: {
-                    eprocure: nicRecon?.portals?.eprocure?.live_status || 'UNKNOWN',
-                    etenders: nicRecon?.portals?.etenders?.live_status || 'UNKNOWN',
+                    eprocure: summarizePortal(nicRecon?.portals?.eprocure),
+                    etenders: summarizePortal(nicRecon?.portals?.etenders),
                     reconciliation_url: '/api/nic/reconciliation',
                     missing_gap_csv_url: '/api/nic/reconciliation?format=csv',
                     live_logs_url: '/api/nic/logs'
@@ -478,7 +512,8 @@ function getStageReadinessReport() {
                 deep_search_and_csv_export: true
             },
             stage_2_production_infrastructure: {
-                code_status: '100%_COMPLETE',
+                engineering_status: 'STAGING_BASELINE_BENCHMARKED',
+                acceptance_status: 'PENDING_STAGE_1_AND_SERVER_UPGRADE',
                 postgres_schema_ready: fs.existsSync(path.join(__dirname, 'scripts', 'postgres_schema.sql')),
                 postgres_live_connected: hasPg,
                 automated_backup_script_ready: fs.existsSync(path.join(__dirname, 'scripts', 'backup_tradeos.sh')),
@@ -487,38 +522,57 @@ function getStageReadinessReport() {
                     ufw_ports_22_80_443: true,
                     owasp_headers_and_rate_limiting: true
                 },
-                load_test_results: loadTest || { status: 'NOT_RUN_YET' }
+                post_upgrade_retest_required: true,
+                post_upgrade_retest_scope: 'Realistic multi-IP concurrent users, production PostgreSQL load, and simultaneous active crawlers after Stage 2 server upgrade',
+                staging_load_test_baseline: loadTest || { status: 'NOT_RUN_YET' }
             },
             stage_3_commercial_integrations: {
-                code_status: '100%_COMPLETE_PLUG_AND_PLAY',
+                engineering_status: 'CODE_READY_SANDBOX_ONLY',
+                acceptance_status: 'AWAITING_STAGE_2_AND_LIVE_CREDENTIALS',
                 payment_gateway: {
-                    status: payCfg.isLive ? 'LIVE' : 'CODE_READY_SANDBOX',
+                    code_ready: true,
+                    sandbox_tested: true,
+                    live_production_active: payCfg.isLive,
+                    status: payCfg.isLive ? 'LIVE_PRODUCTION' : 'CODE_READY_SANDBOX_ONLY',
                     provider: payCfg.provider,
                     endpoints: ['/api/payments/create-order', '/api/payments/verify-payment', '/api/payments/webhook']
                 },
                 ai_billing: {
-                    status: (hasOpenAI || hasGemini) ? 'LIVE' : 'CODE_READY_LOCAL_FALLBACK',
+                    code_ready: true,
+                    sandbox_tested: true,
+                    live_production_active: Boolean(hasOpenAI || hasGemini),
+                    status: (hasOpenAI || hasGemini) ? 'LIVE_PRODUCTION' : 'CODE_READY_LOCAL_FALLBACK',
                     openai_configured: hasOpenAI,
                     gemini_configured: hasGemini
                 },
                 sms_otp_gateway: {
-                    status: hasSmsOtp ? 'LIVE' : 'CODE_READY_SANDBOX',
+                    code_ready: true,
+                    sandbox_tested: true,
+                    live_production_active: hasSmsOtp,
+                    status: hasSmsOtp ? 'LIVE_PRODUCTION' : 'CODE_READY_SANDBOX_ONLY',
                     provider: (process.env.SMS_OTP_PROVIDER || 'msg91').toLowerCase(),
                     endpoints: ['/api/auth/otp/send', '/api/auth/otp/verify']
                 },
                 whatsapp_business: {
-                    status: hasWhatsApp ? 'LIVE' : 'CODE_READY_SANDBOX',
+                    code_ready: true,
+                    sandbox_tested: true,
+                    live_production_active: hasWhatsApp,
+                    status: hasWhatsApp ? 'LIVE_PRODUCTION' : 'CODE_READY_SANDBOX_ONLY',
                     provider: 'meta_whatsapp_cloud_api',
                     endpoints: ['/api/notifications/whatsapp/test']
                 },
                 kyc_pan_gstin_bank_apis: {
-                    status: hasKyc ? 'LIVE' : 'CODE_READY_SANDBOX',
+                    code_ready: true,
+                    sandbox_tested: true,
+                    live_production_active: hasKyc,
+                    status: hasKyc ? 'LIVE_PRODUCTION' : 'CODE_READY_SANDBOX_ONLY',
                     provider: (process.env.KYC_PROVIDER || 'cashfree').toLowerCase(),
                     endpoints: ['/api/kyc/verify', '/api/profile/verify-kyc-test']
                 }
             },
             stage_4_commercial_launch: {
-                code_status: '100%_COMPLETE',
+                engineering_status: 'CODE_READY_SANDBOX_ONLY',
+                acceptance_status: 'PENDING_PRE_LAUNCH_ACCEPTANCE',
                 legal_policies_live: ['Terms of Service', 'Privacy Policy (DPDP 2023)', 'Refund & GST Policy'],
                 gst_invoice_engine: { sac_code: '998314', cgst_sgst_igst_split: true, endpoint: '/api/payments/invoice/:invoiceId?format=html' },
                 webhook_idempotency_hmac: true,
