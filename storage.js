@@ -753,6 +753,25 @@ function getLatestActiveTenders(maxItems = RAM_FRONT_LIMIT) {
 // -------------------------------------------------------------
 // TIER-2 SEAMLESS DEEP PAGINATION FROM DISK (Page 251 .. Page 10,000+)
 // -------------------------------------------------------------
+function normalizeAwardedKey(t) {
+    if (!t || typeof t !== 'object') return '';
+    return String(t.tender_id || t.tender_no || t.contract_number || t.bid_number || '').trim().toUpperCase();
+}
+
+function dedupeAwardedItems(items) {
+    const out = [];
+    const seen = new Set();
+    for (const item of (items || [])) {
+        const k = normalizeAwardedKey(item);
+        if (k) {
+            if (seen.has(k)) continue;
+            seen.add(k);
+        }
+        out.push(item);
+    }
+    return out;
+}
+
 function fetchDeepUnfilteredPage(type, unit, start, limit) {
     // 1. Awarded Deep Pagination: Stream (newest->oldest) -> Base Awarded JSON -> SPMCIL/IGMK
     if (type === 'awarded' || type === 'igmk') {
@@ -760,7 +779,7 @@ function fetchDeepUnfilteredPage(type, unit, start, limit) {
         const streamTotal = streamIdx.totalLines;
 
         if (unit === 'igmk') {
-            return getIgmkAwardedTenders().slice(start, start + limit);
+            return dedupeAwardedItems(getIgmkAwardedTenders()).slice(start, start + limit);
         }
 
         const collected = [];
@@ -780,7 +799,7 @@ function fetchDeepUnfilteredPage(type, unit, start, limit) {
             const igmkSkip = Math.max(0, start - streamTotal - baseIdx.totalObjects);
             collected.push(...getIgmkAwardedTenders().slice(igmkSkip, igmkSkip + remain));
         }
-        return collected;
+        return dedupeAwardedItems(collected);
     }
 
     // 2. Single Zone Live Deep Pagination
@@ -1000,26 +1019,46 @@ function computeVerifiedMetrics() {
 // MAIN STORAGE EXPORT INTERFACE
 // -------------------------------------------------------------
 const storage = {
+    _awardedKeySetCache: null,
+    _awardedKeySetMtime: 0,
+
     getAllAwardedKeys() {
         if (fs.existsSync(AWARDED_KEYS_FILE)) {
             try {
+                const st = fs.statSync(AWARDED_KEYS_FILE);
+                if (this._awardedKeySetCache && this._awardedKeySetMtime === st.mtimeMs) {
+                    return this._awardedKeySetCache;
+                }
                 const arr = JSON.parse(fs.readFileSync(AWARDED_KEYS_FILE, 'utf8'));
-                if (Array.isArray(arr) && arr.length > 0) return new Set(arr);
+                if (Array.isArray(arr) && arr.length > 0) {
+                    const normSet = new Set();
+                    for (const k of arr) {
+                        const nk = String(k || '').trim().toUpperCase();
+                        if (nk) normSet.add(nk);
+                    }
+                    this._awardedKeySetCache = normSet;
+                    this._awardedKeySetMtime = st.mtimeMs;
+                    return normSet;
+                }
             } catch (e) {}
         }
-        return new Set();
+        return this._awardedKeySetCache || new Set();
     },
 
     hasAwarded(id) {
         if (!id) return false;
-        return this.getAllAwardedKeys().has(id);
+        return this.getAllAwardedKeys().has(String(id).trim().toUpperCase());
     },
 
     upsertAwarded(tender) {
-        if (!tender || !tender.tender_id) return false;
+        const key = normalizeAwardedKey(tender);
+        if (!key) return false;
+        const keys = this.getAllAwardedKeys();
+        if (keys.has(key)) return false; // Strict write-time duplicate filter!
         try {
             enrichOfficialUrls(tender, true);
             fs.appendFileSync(AWARDED_STREAM_DB, JSON.stringify(tender) + '\n', 'utf8');
+            keys.add(key);
             return true;
         } catch (e) {
             return false;
@@ -1028,10 +1067,19 @@ const storage = {
 
     upsertBatch(tenders) {
         if (!tenders || tenders.length === 0) return 0;
+        const keys = this.getAllAwardedKeys();
+        const uniqueFresh = [];
+        for (const t of tenders) {
+            const key = normalizeAwardedKey(t);
+            if (!key || keys.has(key)) continue; // Strict batch duplicate filter!
+            keys.add(key);
+            uniqueFresh.push(enrichOfficialUrls(t, true));
+        }
+        if (uniqueFresh.length === 0) return 0;
         try {
-            const lines = tenders.map(t => JSON.stringify(enrichOfficialUrls(t, true))).join('\n') + '\n';
+            const lines = uniqueFresh.map(t => JSON.stringify(t)).join('\n') + '\n';
             fs.appendFileSync(AWARDED_STREAM_DB, lines, 'utf8');
-            return tenders.length;
+            return uniqueFresh.length;
         } catch (e) {
             return 0;
         }
