@@ -17,9 +17,9 @@ const storage = require('./storage');
 const fs = require('fs');
 const path = require('path');
 
-const CONCURRENCY = 2; // Polite 2x concurrency (avoids GeM WAF bursts while running alongside separate GeM Active crawler!)
+const CONCURRENCY = 1; // Strictly sequential (1 request at a time — zero parallel bursts, polite server load!)
 const MAX_TARGET_MS = 2.5 * 60 * 1000; // 2.5 minutes max per target per pass
-const MAX_PAGES_PER_PASS = 5; // Up to 50 tenders per target before rotating
+const MAX_PAGES_PER_PASS = 4; // Up to 40 tenders per target before rotating politely
 const jitterSleep = (minMs, maxMs) => new Promise(r => setTimeout(r, minMs + Math.floor(Math.random() * (maxMs - minMs))));
 let consecutiveNetworkErrors = 0;
 
@@ -400,7 +400,7 @@ async function harvest() {
                         }
                     }
 
-                    await jitterSleep(450, 950);
+                    await jitterSleep(1400, 2600);
                 }
 
                 consecutiveNetworkErrors = 0;
@@ -429,15 +429,15 @@ async function harvest() {
                 saveCursor(cursor);
                 consecutiveNetworkErrors++;
                 if (/403|429|503|blocked|denied/i.test(String(err.message || '')) || consecutiveNetworkErrors >= 3) {
-                    const backoffMin = Math.min(20, 5 * Math.pow(2, Math.max(0, consecutiveNetworkErrors - 1)));
-                    console.warn(`🛡️ [Anti-Block Backoff] Pausing GeM Awarded crawler politely for ${backoffMin} mins (errors: ${consecutiveNetworkErrors})...`);
+                    const backoffMin = Math.min(60, 15 * Math.pow(2, Math.max(0, consecutiveNetworkErrors - 1)));
+                    console.warn(`🛡️ [Polite Backoff] Pausing GeM Awarded crawler for ${backoffMin} mins (errors: ${consecutiveNetworkErrors})...`);
                     await new Promise(r => setTimeout(r, backoffMin * 60 * 1000));
                     await crawler.initSession().catch(() => {});
                 }
                 break;
             }
 
-            await jitterSleep(900, 1600);
+            await jitterSleep(2200, 3800);
         }
 
         console.log(`✅ [${target.name}] Pass complete. Added ${targetAdded} fresh awarded tenders (Current page cursor: ${targetCursor.last_page}).`);
@@ -446,13 +446,13 @@ async function harvest() {
         cursor.total_harvested = (cursor.total_harvested || 0) + targetAdded;
         saveCursor(cursor);
 
-        // Polite randomized pause between organization segments (3-5 seconds)
-        await jitterSleep(3000, 5000);
+        // Polite pause between organization segments (6-10 seconds)
+        await jitterSleep(6000, 10000);
     }
 
     console.log(`\n🎉 Full cycle of all ${TARGETS.length} organizations & states finished! Total added in this run: ${grandTotalAdded}. Starting next cycle...\n`);
-    // Recursive loop for 24/7 continuous balanced harvesting
-    setTimeout(harvest, 10000);
+    // Recursive loop for 24/7 continuous balanced harvesting (30s rest between full cycles)
+    setTimeout(harvest, 30000);
 }
 
 // Start harvesting

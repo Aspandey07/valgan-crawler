@@ -22,15 +22,13 @@ if (!fs.existsSync(CRAWLER_DIR)) {
 const nodeModulesPath = path.join(CRAWLER_DIR, 'node_modules');
 
 const CRAWLERS = [
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4 * 60 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
     { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 2 * 60 * 1000 },
     { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4 * 60 * 1000 },
     { name: 'Zone 1 (East & NE)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone1.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4 * 60 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
     { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 2 * 60 * 1000 },
     { name: 'Zone 2 (North & Central)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone2.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4 * 60 * 1000 },
     { name: 'Zone 3 (South & West)', script: path.join(CRAWLER_DIR, 'auto_crawler_zone3.js'), durationMs: 2 * 60 * 1000 }
 ];
 

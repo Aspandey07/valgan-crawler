@@ -192,7 +192,7 @@ async function harvestLiveTenders() {
         if (currentPage > 480) currentPage = 1;
         let freshTendersCount = 0;
 
-        const PAGES_PER_SLICE_SHIFT = 15; // Polite 15 slice pages + 2 front pages = up to 170 bids/shift (safe under GeM WAF!)
+        const PAGES_PER_SLICE_SHIFT = 10; // Gentle 10 slice pages + 1 latest front page = up to 110 bids/shift (very low server load)
         console.log(`📍 Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
 
         const fetchRes = await page.evaluate(async (tok, slice, startPage, pageCount) => {
@@ -240,16 +240,13 @@ async function harvestLiveTenders() {
                 }
             }
 
-            // Always grab newest 2 pages from unfiltered Latest_All for real-time freshness
-            for (const fp of [1, 2]) {
-                if (rateLimited) break;
-                const resp = await fetchOne(fp, { searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' });
-                if (resp?.numFound && resp.numFound > numFound) numFound = resp.numFound;
-                if (resp?.docs?.length) collected.push(...resp.docs);
-                await jitter(650, 1250);
-            }
+            // Grab page 1 of Latest_All gently for real-time freshness
+            const frontResp = await fetchOne(1, { searchBid: '', byType: 'all', highBidValue: '', sort: 'Bid-Start-Date-Latest' });
+            if (frontResp?.numFound && frontResp.numFound > numFound) numFound = frontResp.numFound;
+            if (frontResp?.docs?.length) collected.push(...frontResp.docs);
+            await jitter(1800, 3000);
 
-            // Now deep-harvest current slice with polite randomized human-like pacing (700-1350 ms)
+            // Now harvest current slice sequentially with polite 1.6-2.8s spacing (gentle, zero burst load)
             let sliceNumFound = 0;
             let lastFetchedPage = startPage;
             for (let offset = 0; offset < pageCount; offset++) {
@@ -266,15 +263,15 @@ async function harvestLiveTenders() {
                     emptyStreak++;
                     if (emptyStreak >= 2) break;
                 }
-                await jitter(700, 1350);
+                await jitter(1600, 2800);
             }
             return { collected, numFound, sliceNumFound, lastFetchedPage, reachedEnd: emptyStreak >= 2, rateLimited, rateLimitStatus };
         }, csrfToken, activeSlice, currentPage, PAGES_PER_SLICE_SHIFT);
 
         if (fetchRes.rateLimited) {
-            cursor.cooldown_until = Date.now() + 15 * 60 * 1000;
+            cursor.cooldown_until = Date.now() + 30 * 60 * 1000;
             saveCursor(cursor);
-            console.warn(`🛡️ [Anti-Block] GeM returned HTTP ${fetchRes.rateLimitStatus}! Entering polite 15-min cooldown automatically.`);
+            console.warn(`🛡️ [Polite Cooldown] GeM returned HTTP ${fetchRes.rateLimitStatus}! Entering 30-min cooldown automatically.`);
         } else {
             cursor.cooldown_until = 0;
         }
