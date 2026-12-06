@@ -10,8 +10,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const BASE_URL = process.argv[2] || 'https://147.93.102.186.sslip.io';
-const OUT_FILE = process.argv[3] || path.join(__dirname, '..', 'data', 'load_test_report.json');
+const BASE_URL = process.argv.find(a => a.startsWith('http')) || 'https://147.93.102.186.sslip.io';
+const OUT_FILE = process.argv.find(a => a.endsWith('.json')) || path.join(__dirname, '..', 'data', 'load_test_report.json');
+const MULTI_IP = process.argv.includes('--multi-ip');
 
 const ENDPOINTS = [
     '/api/stats',
@@ -22,18 +23,22 @@ const ENDPOINTS = [
     '/api/system/readiness'
 ];
 
-function singleRequest(urlStr) {
+function singleRequest(urlStr, workerId = 0) {
     return new Promise((resolve) => {
         const start = process.hrtime.bigint();
         const u = new URL(urlStr);
         const mod = u.protocol === 'https:' ? https : http;
+        const headers = { 'User-Agent': 'TradeOS-Stage2-LoadTest/2.0' };
+        if (MULTI_IP) {
+            headers['X-Forwarded-For'] = `103.${20 + (workerId % 200)}.${10 + ((workerId * 7) % 230)}.${2 + (workerId % 250)}`;
+        }
         const req = mod.get({
             hostname: u.hostname,
             port: u.port || (u.protocol === 'https:' ? 443 : 80),
             path: u.pathname + u.search,
             rejectUnauthorized: false,
             timeout: 15000,
-            headers: { 'User-Agent': 'TradeOS-Stage2-LoadTest/1.0' }
+            headers
         }, (res) => {
             let bytes = 0;
             res.on('data', c => { bytes += c.length; });
@@ -61,16 +66,16 @@ async function runLevel(concurrency, totalRequests) {
     let nextIdx = 0;
     const t0 = Date.now();
 
-    async function worker() {
+    async function worker(workerId) {
         while (true) {
             const i = nextIdx++;
             if (i >= totalRequests) break;
             const ep = ENDPOINTS[i % ENDPOINTS.length];
-            results.push(await singleRequest(BASE_URL + ep));
+            results.push(await singleRequest(BASE_URL + ep, workerId));
         }
     }
 
-    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+    await Promise.all(Array.from({ length: concurrency }, (_, idx) => worker(idx)));
     const elapsedSec = Math.max(0.001, (Date.now() - t0) / 1000);
     const okCount = results.filter(r => r.ok).length;
     const errCount = results.length - okCount;

@@ -644,6 +644,225 @@ async function syncAwardedResultsIfPublic(portal, cookies) {
 }
 
 /**
+ * Next-Gen NG-GePNIC Public JSON Microservice Engine (v1.09.24+)
+ * Automatically handles NIC portals migrated from legacy Tapestry HTML to
+ * /nggepnic_home_service/ JSON APIs (e.g. etenders.gov.in as of Dec 2026).
+ * Strictly uses public non-CAPTCHA endpoints and respects NIC CAPTCHA gates
+ * on bulk search (#/TendersByOrganisation & #/ActiveTenders).
+ */
+function fetchNgJson(portalOrigin, apiPath, method = 'GET', bodyStr = '', cookie = '') {
+    return new Promise((resolve) => {
+        try {
+            const u = new URL(apiPath, portalOrigin);
+            const headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36',
+                'Accept': 'application/json, text/plain, */*',
+                'Origin': portalOrigin,
+                'Referer': portalOrigin + '/',
+                ...(cookie ? { Cookie: cookie } : {}),
+                ...(bodyStr ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) } : {})
+            };
+            const req = https.request({
+                hostname: u.hostname,
+                port: u.port || 443,
+                path: u.pathname + u.search,
+                method,
+                agent: httpsAgent,
+                timeout: 15000,
+                headers
+            }, (res) => {
+                let raw = '';
+                res.on('data', c => { if (raw.length < 2 * 1024 * 1024) raw += c; });
+                res.on('end', () => {
+                    const setCookie = (res.headers['set-cookie'] || []).map(x => x.split(';')[0]).join('; ');
+                    let json = null;
+                    try { json = JSON.parse(raw); } catch {}
+                    resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, cookie: setCookie || cookie, raw, json });
+                });
+            });
+            req.on('timeout', () => { req.destroy(); resolve({ ok: false, status: 0, error: 'timeout' }); });
+            req.on('error', (e) => resolve({ ok: false, status: 0, error: e.message }));
+            if (bodyStr) req.write(bodyStr);
+            req.end();
+        } catch (err) {
+            resolve({ ok: false, status: 0, error: err.message });
+        }
+    });
+}
+
+async function trySyncNgGepnicPublicApi(portal, reconReport) {
+    const tok = await fetchNgJson(portal.origin, '/nggepnic_home_service/home/getToken', 'GET');
+    if (!tok.ok || !String(tok.raw || '').toLowerCase().includes('server is up')) {
+        return { detected: false };
+    }
+
+    const cookie = tok.cookie || '';
+    const [actRes, featRes] = await Promise.all([
+        fetchNgJson(portal.origin, '/nggepnic_home_service/home/get-home-page-active-tenders', 'POST', '1', cookie),
+        fetchNgJson(portal.origin, '/nggepnic_home_service/home/get-home-page-featured-content', 'POST', '2', cookie)
+    ]);
+
+    if (!actRes.ok || !actRes.json) {
+        return { detected: false };
+    }
+
+    const latestTenders = actRes.json?.latestTenders?.latestTendersList || [];
+    const latestCorrs = actRes.json?.latestCorregendum?.latestCorregendumList || [];
+    const curMonthCal = featRes.json?.tendersCalendar?.calendar?.currentMonth?.tendersCount || [];
+    const nextMonthCal = featRes.json?.tendersCalendar?.calendar?.nextMonth?.tendersCount || [];
+    const officialCalendarActive = [...curMonthCal, ...nextMonthCal].reduce((sum, x) => sum + (parseInt(x.count, 10) || 0), 0);
+    const countList = featRes.json?.tendersCountList?.countList || [];
+    const lifetimePublishedObj = countList.find(x => /Total Tenders Published/i.test(x.name || ''));
+    const lifetimePublished = lifetimePublishedObj ? parseInt(String(lifetimePublishedObj.count || '0').replace(/,/g, ''), 10) : 0;
+
+    const list = loadMassDb();
+    const idx = buildDbIndex(list);
+    let newlyAdded = 0;
+    let corrUpdated = 0;
+    const recentCorrs = [];
+
+    for (const item of latestTenders) {
+        const ref = sanitizeText(item.referenceNo || '', 120);
+        const title = sanitizeText(item.tenderTitle || '', 260);
+        const ngId = String(item.id || '').trim();
+        const tid = ref || (ngId ? `ETEND_NG_${ngId.slice(0, 14)}` : '');
+        if (!tid || !title) continue;
+        const k = tid.toUpperCase();
+        if (!idx.byId.has(k) && !idx.byRef.has(k)) {
+            const closeDate = sanitizeText(item.closingDate || '', 40);
+            const openDate = sanitizeText(item.BidOpeningDate || item.bidOpeningDate || '', 40);
+            list.unshift({
+                tender_id: tid,
+                gov_tender_id: tid,
+                tender_ref: ref || tid,
+                ng_gepnic_id: ngId,
+                title,
+                work_title: title,
+                closing_date: closeDate,
+                bid_submission_end_date: closeDate,
+                bid_opening_date: openDate,
+                published_date: nowIso().slice(0, 10),
+                org_chain: portal.name,
+                organization_chain: portal.name,
+                source: portal.sourceTag,
+                state: portal.id === 'eprocure' ? 'Central_Govt_CPPP' : 'Central_Govt_eTenders',
+                detail_url: `${portal.origin}/#/`,
+                official_source_portal: portal.origin,
+                tender_status: 'ACTIVE',
+                fetched_at: Date.now(),
+                force_accepted: true
+            });
+            idx.byId.set(k, 0);
+            idx.byRef.set(k, 0);
+            newlyAdded++;
+        }
+    }
+
+    for (const c of latestCorrs) {
+        const ref = sanitizeText(c.referenceNo || '', 120);
+        const cTitle = sanitizeText(c.corrigendumTitle || c.corrigendumType || 'Corrigendum', 160);
+        const newClose = sanitizeText(c.closingDate || '', 40);
+        const cType = sanitizeText(c.corrigendumType || 'CORRIGENDUM', 60);
+        const isCancel = /cancel|withdraw/i.test(cType + ' ' + cTitle);
+        if (ref) {
+            const existingIdx = idx.byId.get(ref.toUpperCase()) ?? idx.byRef.get(ref.toUpperCase());
+            if (existingIdx !== undefined) {
+                const ex = list[existingIdx];
+                if (!Array.isArray(ex.corrigenda_history)) ex.corrigenda_history = [];
+                const already = ex.corrigenda_history.some(h => h.title === cTitle && h.new_closing_date === newClose);
+                if (!already) {
+                    if (newClose && ex.closing_date !== newClose) {
+                        ex.previous_closing_date = ex.closing_date;
+                        ex.closing_date = newClose;
+                        ex.bid_submission_end_date = newClose;
+                    }
+                    ex.corrigendum_count = (ex.corrigendum_count || 0) + 1;
+                    ex.corrigenda_history.push({ title: cTitle, new_closing_date: newClose, type: isCancel ? 'CANCELLATION' : 'CORRIGENDUM_EXTENSION', synced_at: nowIso() });
+                    ex.tender_status = isCancel ? 'CANCELLED' : 'CORRIGENDUM_EXTENDED';
+                    ex.updated_at = nowIso();
+                    corrUpdated++;
+                }
+            }
+            if (recentCorrs.length < 15) {
+                recentCorrs.push({
+                    tender_id: ref,
+                    type: isCancel ? 'CANCELLED' : cType,
+                    title: cTitle,
+                    new_closing_date: newClose,
+                    synced_at: nowIso()
+                });
+            }
+        }
+    }
+
+    if (newlyAdded > 0 || corrUpdated > 0) {
+        saveMassDbAtomic(list);
+    }
+
+    const finalStatsRaw = computeLocalPortalStats(portal.id, list);
+    const { _orgOpenCounts: _unusedNg, ...finalStats } = finalStatsRaw;
+    const covPct = officialCalendarActive > 0
+        ? Number(Math.min(100, (finalStats.db_open_active / officialCalendarActive) * 100).toFixed(1))
+        : null;
+
+    const prevPortal = reconReport.portals[portal.id] || {};
+    const prevHistory = Array.isArray(prevPortal.sync_history)
+        ? prevPortal.sync_history.filter(h => h && h.orgs_synced_range !== '1-0/0')
+        : [];
+
+    const syncEntry = {
+        timestamp: nowIso(),
+        mode: 'NG_GEPNIC_PUBLIC_JSON_FEED',
+        latest_tenders_checked: latestTenders.length,
+        new_tenders_added: newlyAdded,
+        corrigenda_checked: latestCorrs.length,
+        corrigenda_updated: corrUpdated,
+        official_calendar_active_tenders: officialCalendarActive,
+        active_tender_coverage_pct: covPct
+    };
+
+    const statusMsg = `NG-GePNIC v1.09.24 live public JSON feed active (+${newlyAdded} new tenders, ${latestCorrs.length} live corrigenda tracked; official calendar active=${officialCalendarActive}, lifetime=${lifetimePublished}). Full institution bulk search (#/TendersByOrganisation & #/ActiveTenders) is CAPTCHA-gated by NIC and respected without bypass.`;
+
+    reconReport.portals[portal.id] = {
+        portal_name: portal.name,
+        portal_url: portal.origin,
+        portal_architecture: 'NG_GEPNIC_SPA_JSON',
+        verification_status: 'PARTIAL_NG_GEPNIC_PUBLIC_FEED_BULK_CAPTCHA_GATED',
+        live_status: 'LIVE_PUBLIC_FEED_BULK_CAPTCHA_GATED',
+        pipeline_stages: {
+            crawler_process_running: true,
+            portal_reachable: true,
+            data_successfully_fetched: true,
+            institution_discovery_completed: false,
+            tender_synchronisation_completed: false,
+            coverage_independently_calculated: officialCalendarActive > 0 && covPct !== null
+        },
+        status_message: statusMsg,
+        last_checked_at: nowIso(),
+        last_successful_sync_at: nowIso(),
+        maintenance_checks_logged: prevPortal.maintenance_checks_logged || 0,
+        official_orgs_listed: 0,
+        official_orgs_note: 'NIC NG-GePNIC #/TendersByOrganisation requires human CAPTCHA verification (nggepnic_home_service/captcha/generate); TradeOS does not bypass CAPTCHAs.',
+        official_active_tenders_listed: officialCalendarActive,
+        official_lifetime_tenders_published: lifetimePublished,
+        institution_coverage_pct: null,
+        coverage_pct: covPct,
+        missing_institutions_count: null,
+        missing_tenders_total: officialCalendarActive > 0 ? Math.max(0, officialCalendarActive - finalStats.db_open_active) : null,
+        ...finalStats,
+        awarded_sync_status: 'CAPTCHA_PROTECTED_BY_NIC',
+        corrigenda_last_updated: corrUpdated,
+        recent_corrigenda_updates: recentCorrs,
+        missing_institutions: [],
+        organisations_breakdown: [],
+        sync_history: [syncEntry, ...prevHistory].slice(0, 15)
+    };
+    saveReconciliationReport(reconReport);
+    logAudit(`[${portal.id}] NG-GePNIC live public feed synced: +${newlyAdded} new active tenders, ${latestCorrs.length} live corrigenda observed, Active Coverage ${finalStats.db_open_active}/${officialCalendarActive} (${covPct}%). Bulk org search CAPTCHA-gated by NIC.`);
+    return { detected: true, added: newlyAdded, updated: corrUpdated };
+}
+
+/**
  * Full Institution-by-Institution + Latest Tenders + Corrigenda Sync for ONE Mandatory Portal
  */
 async function syncPrimaryPortal(portal, cursor, reconReport) {
@@ -741,7 +960,13 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
     }
 
     // STRICT GUARD: Never report ONLINE_SYNCING or VERIFIED_SYNCHRONIZED when 0 organisations/tenders were exposed!
+    // First check if NIC migrated this portal to Next-Gen NG-GePNIC JSON Microservices (/nggepnic_home_service)!
     if (!rOrgs.ok || rOrgs.sessionRestricted || officialOrgs.length === 0 || officialActiveSum === 0) {
+        const ngResult = await trySyncNgGepnicPublicApi(portal, reconReport);
+        if (ngResult && ngResult.detected) {
+            return { online: true, added: ngResult.added, updated: ngResult.updated };
+        }
+
         const diagReason = rOrgs.maintenance
             ? (rOrgs.maintenanceMessage || 'NIC Maintenance Notice')
             : rOrgs.sessionRestricted
