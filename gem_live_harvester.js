@@ -41,8 +41,9 @@ function buildGemLiveSlices() {
         { name: 'ByType_Service', byType: 'service', highBidValue: '', sort: 'Bid-Start-Date-Latest' }
     ];
     const now = new Date();
-    for (let d = 1; d <= 18; d++) {
+    for (let d = 1; d <= 21; d++) {
         const dt = new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
+        if (dt.getDay() === 0) continue; // Skip Sundays (GeM returns HTTP 404 on 0-bid Sundays!)
         const ymd = dt.toISOString().slice(0, 10);
         slices.push({
             name: `ClosingDate_D+${d}_${ymd}`,
@@ -195,6 +196,10 @@ async function fetchOnePageImmediate(page, csrfToken, pageNum, slice) {
             if (r.status === 403 || r.status === 429 || r.status === 503) {
                 return { ok: false, rateLimited: true, status: r.status };
             }
+            // GeM returns HTTP 404 when a date/filter slice has 0 bids (e.g. holidays/past end of pages)!
+            if (r.status === 404) {
+                return { ok: true, data: { numFound: 0, docs: [] } };
+            }
             if (!r.ok) {
                 return { ok: false, transient: true, status: r.status };
             }
@@ -299,8 +304,8 @@ async function harvestLiveTenders() {
     let sliceIdx = Number.isInteger(cursor.slice_index) ? cursor.slice_index : 0;
     if (sliceIdx < 0 || sliceIdx >= GEM_LIVE_SLICES.length) sliceIdx = 0;
 
-    const MAX_PAGES_THIS_SHIFT = 10; // ~100 fresh ongoing bids/shift safely within 2.5 minutes!
-    const MAX_SHIFT_MS = 145 * 1000;
+    const MAX_PAGES_THIS_SHIFT = 20; // ~200 ongoing bids/shift safely within 3.8 minutes (~6,000-10,000/day capacity!)
+    const MAX_SHIFT_MS = 220 * 1000;
     const shiftStart = Date.now();
     const collected = [];
     let globalNumFound = cursor.gem_live_numFound || 0;
@@ -407,22 +412,20 @@ async function harvestLiveTenders() {
                     console.log(`  ✅ Page fetched [${activeSlice.name}] -> Next Page: ${currentPage} | Total collected: ${collected.length} bids`);
                 }
 
-                // Pause politely 2.0-3.2s before next page
-                await jitter(2000, 3200);
+                // Pause politely 1.4-2.4s before next page (strictly sequential 1x — zero bursts!)
+                await jitter(1400, 2400);
             } catch (stepErr) {
                 consecutiveFailures++;
                 console.log(`  ⚠️ Session glitch on Page ${currentPage} (${stepErr.message.slice(0, 60)}). Recovering cleanly...`);
                 await closeSession();
                 if (consecutiveFailures >= 3) break;
-                await jitter(3000, 4500);
+                await jitter(2500, 3800);
             }
         }
 
-        // Rotate slice index for next shift so all 25 slices advance evenly!
-        if (pagesSucceeded > 0) {
-            cursor.slice_index = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
-            if (cursor.slice_index === 0 && sliceIdx !== 0) cursor.cycle = (cursor.cycle || 1) + 1;
-        }
+        // Always rotate slice index for next shift (even on failures so NO single slice can ever freeze the crawler!)
+        cursor.slice_index = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
+        if (cursor.slice_index === 0 && sliceIdx !== 0) cursor.cycle = (cursor.cycle || 1) + 1;
 
         if (rateLimited) {
             cursor.cooldown_until = Date.now() + 30 * 60 * 1000;

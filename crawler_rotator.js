@@ -22,12 +22,14 @@ if (!fs.existsSync(CRAWLER_DIR)) {
 const nodeModulesPath = path.join(CRAWLER_DIR, 'node_modules');
 
 const CRAWLERS = [
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000 }
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
+    { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 90 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
+    { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
+    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 }
 ];
 
 // Legacy NIC State Zones (currently maintenance/CAPTCHA-gated): checked periodically every 8 full cycles (~75-90 mins)
@@ -189,8 +191,8 @@ async function startRotation() {
             }
         }
 
-        log(`💤 Polite pause 8s before next shift...`);
-        await new Promise(r => setTimeout(r, 8000));
+        log(`💤 Polite pause 5s before next shift...`);
+        await new Promise(r => setTimeout(r, 5000));
     }
 }
 
