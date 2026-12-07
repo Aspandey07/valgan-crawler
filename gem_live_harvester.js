@@ -135,7 +135,7 @@ async function openFreshGemSession(profileDir) {
         headless: 'new',
         executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || undefined,
         ...(process.platform === 'linux' ? { userDataDir: profileDir } : {}),
-        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu', '--single-process']
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
     });
     const page = await browser.newPage();
     await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36');
@@ -329,85 +329,93 @@ async function harvestLiveTenders() {
         console.log(`📍 Starting Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
 
         while (pagesSucceeded < MAX_PAGES_THIS_SHIFT && (Date.now() - shiftStart) < MAX_SHIFT_MS && !rateLimited) {
-            // Ensure we have a live session
-            if (!session || !session.csrfToken) {
-                await closeSession();
-                currentProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
-                session = await openFreshGemSession(currentProfileDir);
-                if (!session.csrfToken) {
+            try {
+                // Ensure we have a live session
+                if (!session || !session.csrfToken) {
+                    await closeSession();
+                    currentProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
+                    session = await openFreshGemSession(currentProfileDir);
+                    if (!session.csrfToken) {
+                        consecutiveFailures++;
+                        if (consecutiveFailures >= 3) break;
+                        await jitter(3000, 5000);
+                        continue;
+                    }
+                    if (session.initialTotal > globalNumFound) globalNumFound = session.initialTotal;
+                    if (pagesSucceeded === 0 && session.initialDocs?.length) {
+                        collected.push(...session.initialDocs);
+                    }
+                }
+
+                // IMMEDIATELY fetch target page right after session init (0ms delay = proven crawler_engine pattern!)
+                let res = await fetchOnePageImmediate(session.page, session.csrfToken, currentPage, activeSlice);
+
+                if (!res.ok && res.transient) {
+                    // Session closed by GeM edge — cleanly open a fresh session & retry this exact page ONCE!
+                    await closeSession();
+                    await jitter(2200, 3500);
+                    if ((Date.now() - shiftStart) >= MAX_SHIFT_MS) break;
+                    currentProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
+                    session = await openFreshGemSession(currentProfileDir);
+                    if (session.csrfToken) {
+                        res = await fetchOnePageImmediate(session.page, session.csrfToken, currentPage, activeSlice);
+                    }
+                }
+
+                if (res.rateLimited) {
+                    rateLimited = true;
+                    rateLimitStatus = res.status;
+                    break;
+                }
+
+                if (!res.ok) {
                     consecutiveFailures++;
+                    console.log(`  ⚠️ Page ${currentPage} skipped (${res.msg || res.status}). Preserving cursor.`);
+                    await closeSession();
                     if (consecutiveFailures >= 3) break;
-                    await jitter(3000, 5000);
+                    await jitter(3000, 4500);
                     continue;
                 }
-                if (session.initialTotal > globalNumFound) globalNumFound = session.initialTotal;
-                if (pagesSucceeded === 0 && session.initialDocs?.length) {
-                    collected.push(...session.initialDocs);
-                }
-            }
 
-            // IMMEDIATELY fetch target page right after session init (0ms delay = proven crawler_engine pattern!)
-            let res = await fetchOnePageImmediate(session.page, session.csrfToken, currentPage, activeSlice);
+                consecutiveFailures = 0;
+                pagesSucceeded++;
+                const d = res.data;
+                const docs = d.docs || [];
+                if (d.numFound > globalNumFound) globalNumFound = d.numFound;
 
-            if (!res.ok && res.transient) {
-                // Session closed by GeM edge — cleanly open a fresh session & retry this exact page ONCE!
-                await closeSession();
-                await jitter(2200, 3500);
-                if ((Date.now() - shiftStart) >= MAX_SHIFT_MS) break;
-                currentProfileDir = path.join('/tmp', `gem_live_prof_${process.pid}_${Date.now()}`);
-                session = await openFreshGemSession(currentProfileDir);
-                if (session.csrfToken) {
-                    res = await fetchOnePageImmediate(session.page, session.csrfToken, currentPage, activeSlice);
-                }
-            }
-
-            if (res.rateLimited) {
-                rateLimited = true;
-                rateLimitStatus = res.status;
-                break;
-            }
-
-            if (!res.ok) {
-                consecutiveFailures++;
-                console.log(`  ⚠️ Page ${currentPage} skipped (${res.msg || res.status}). Preserving cursor.`);
-                await closeSession();
-                if (consecutiveFailures >= 3) break;
-                await jitter(3000, 4500);
-                continue;
-            }
-
-            consecutiveFailures = 0;
-            pagesSucceeded++;
-            const d = res.data;
-            const docs = d.docs || [];
-            if (d.numFound > globalNumFound) globalNumFound = d.numFound;
-
-            if (docs.length === 0) {
-                // Genuine empty end of slice -> reset THIS slice to 1 and rotate to next slice!
-                cursor.slice_pages[activeSlice.name] = 1;
-                sliceIdx = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
-                if (sliceIdx === 0) cursor.cycle = (cursor.cycle || 1) + 1;
-                activeSlice = GEM_LIVE_SLICES[sliceIdx];
-                currentPage = Math.min(480, Math.max(1, Number(cursor.slice_pages[activeSlice.name]) || 1));
-                console.log(`  ↪️ Slice finished. Rotating to [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}] ${activeSlice.name} | Page ${currentPage}`);
-            } else {
-                collected.push(...docs);
-                currentPage++;
-                const maxRealPage = d.numFound > 0 ? Math.min(480, Math.ceil(d.numFound / 10)) : 480;
-                if (currentPage > maxRealPage) {
+                if (docs.length === 0) {
+                    // Genuine empty end of slice -> reset THIS slice to 1 and rotate to next slice!
                     cursor.slice_pages[activeSlice.name] = 1;
                     sliceIdx = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
                     if (sliceIdx === 0) cursor.cycle = (cursor.cycle || 1) + 1;
                     activeSlice = GEM_LIVE_SLICES[sliceIdx];
                     currentPage = Math.min(480, Math.max(1, Number(cursor.slice_pages[activeSlice.name]) || 1));
+                    console.log(`  ↪️ Slice finished. Rotating to [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}] ${activeSlice.name} | Page ${currentPage}`);
                 } else {
-                    cursor.slice_pages[activeSlice.name] = currentPage;
+                    collected.push(...docs);
+                    currentPage++;
+                    const maxRealPage = d.numFound > 0 ? Math.min(480, Math.ceil(d.numFound / 10)) : 480;
+                    if (currentPage > maxRealPage) {
+                        cursor.slice_pages[activeSlice.name] = 1;
+                        sliceIdx = (sliceIdx + 1) % GEM_LIVE_SLICES.length;
+                        if (sliceIdx === 0) cursor.cycle = (cursor.cycle || 1) + 1;
+                        activeSlice = GEM_LIVE_SLICES[sliceIdx];
+                        currentPage = Math.min(480, Math.max(1, Number(cursor.slice_pages[activeSlice.name]) || 1));
+                    } else {
+                        cursor.slice_pages[activeSlice.name] = currentPage;
+                    }
+                    console.log(`  ✅ Page fetched [${activeSlice.name}] -> Next Page: ${currentPage} | Total collected: ${collected.length} bids`);
                 }
-                console.log(`  ✅ Page fetched [${activeSlice.name}] -> Next Page: ${currentPage} | Total collected: ${collected.length} bids`);
-            }
 
-            // Close session cleanly after each successful page burst & pause politely 2.5-3.5s
-            await jitter(2000, 3200);
+                // Pause politely 2.0-3.2s before next page
+                await jitter(2000, 3200);
+            } catch (stepErr) {
+                consecutiveFailures++;
+                console.log(`  ⚠️ Session glitch on Page ${currentPage} (${stepErr.message.slice(0, 60)}). Recovering cleanly...`);
+                await closeSession();
+                if (consecutiveFailures >= 3) break;
+                await jitter(3000, 4500);
+            }
         }
 
         // Rotate slice index for next shift so all 25 slices advance evenly!
