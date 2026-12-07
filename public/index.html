@@ -3694,8 +3694,11 @@ function switchTab(tab) {
                     if (numVal > 0) {
                         const displayVal = '₹ ' + numVal.toLocaleString('en-IN');
                         priceHtml = `<span class="font-mono font-black text-emerald-600 text-sm whitespace-nowrap">${displayVal}</span>`;
-                    } else if ((t.source && t.source.includes('GeM')) || (tenderId && tenderId.startsWith('GEM'))) {
+                    } else if (tenderId && tenderId.includes('/R/')) {
                         priceHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap" title="GeM Reverse Auction (RA) - Financial bidding sealed on portal"><i class="fa-solid fa-gavel text-[9px] text-amber-600"></i> RA / Sealed</span>`;
+                    } else if (((t.source && t.source.includes('GeM')) || (tenderId && tenderId.startsWith('GEM'))) && (t.award_result_url || t.internal_id)) {
+                        const gemResUrl = t.award_result_url || `https://bidplus.gem.gov.in/bidding/bid/getBidResultView/${t.internal_id}`;
+                        priceHtml = `<a href="${gemResUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 whitespace-nowrap transition" title="Open official GeM L1 Financial Result"><i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> View on GeM</a>`;
                     } else {
                         priceHtml = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">Sealed / AOC</span>`;
                     }

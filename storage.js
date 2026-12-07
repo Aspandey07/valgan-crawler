@@ -5,6 +5,7 @@ const DATA_DIR = path.join(__dirname, 'data');
 const AWARDED_DB = path.join(DATA_DIR, 'awarded_tenders.json');
 const AWARDED_STREAM_DB = path.join(DATA_DIR, 'awarded_tenders_stream.jsonl');
 const AWARDED_KEYS_FILE = path.join(DATA_DIR, 'awarded_keys.json');
+const AWARDED_ENRICHED_FILE = path.join(DATA_DIR, 'awarded_enriched_overrides.json');
 const CONTRACTORS_FILE = path.join(DATA_DIR, 'contractor_profiles.json');
 const SOURCE_REPORT_FILE = path.join(DATA_DIR, 'verified_source_report.json');
 const IGMK_DB = path.join(__dirname, 'igmk_awarded_crawler', 'data', 'igmk_awarded_tenders.json');
@@ -52,10 +53,47 @@ function parseDateMs(d) {
     return isNaN(t) ? 0 : t;
 }
 
+let enrichedOverridesCache = null;
+let enrichedOverridesMtime = 0;
+function getAwardedEnrichedOverrides() {
+    try {
+        if (!fs.existsSync(AWARDED_ENRICHED_FILE)) return null;
+        const st = fs.statSync(AWARDED_ENRICHED_FILE);
+        if (enrichedOverridesCache && enrichedOverridesMtime === st.mtimeMs) return enrichedOverridesCache;
+        enrichedOverridesCache = JSON.parse(fs.readFileSync(AWARDED_ENRICHED_FILE, 'utf8'));
+        enrichedOverridesMtime = st.mtimeMs;
+        return enrichedOverridesCache;
+    } catch (e) {
+        return enrichedOverridesCache;
+    }
+}
+
 // Ensure every tender carries verified official government portal URLs
 function enrichOfficialUrls(t, isAwarded = false) {
     if (!t || typeof t !== 'object') return t;
     if (isAwarded) {
+        const overrides = getAwardedEnrichedOverrides();
+        if (overrides) {
+            const key = String(t.tender_id || t.tender_no || t.bid_number || '').trim().toUpperCase();
+            const ov = key ? overrides[key] : null;
+            if (ov && (!(Number(t.awarded_value) > 0) || !t.awarded_person_name || t.awarded_person_name === 'Not Available')) {
+                if (ov.awarded_value > 0) {
+                    t.awarded_value = ov.awarded_value;
+                    t.awarded_value_formatted = ov.awarded_value_formatted;
+                    t.contract_value_numeric = ov.awarded_value;
+                    t.contract_value_formatted = ov.awarded_value_formatted;
+                }
+                if (ov.awarded_person_name && ov.awarded_person_name !== 'Not Available') {
+                    t.awarded_person_name = ov.awarded_person_name;
+                    t.contractor_name = ov.awarded_person_name;
+                }
+                if (ov.bidders && ov.bidders.length > 0 && (!t.bidders || t.bidders.length === 0)) t.bidders = ov.bidders;
+                if (ov.ministry && (!t.ministry || t.ministry === 'Government of India')) t.ministry = ov.ministry;
+                if (ov.department && !t.department) t.department = ov.department;
+                if (ov.buyer_address && !t.buyer_address) t.buyer_address = ov.buyer_address;
+                if (ov.rank) t.rank = ov.rank;
+            }
+        }
         if (!t.unit_id) t.unit_id = 'cppp';
         if (!t.unit_short_name) t.unit_short_name = (t.ministry || t.department || 'Central / GeM').slice(0, 28);
         if (!t.contract_value_numeric && t.awarded_value) t.contract_value_numeric = parseFloat(t.awarded_value);

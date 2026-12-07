@@ -29,7 +29,8 @@ const CRAWLERS = [
     { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000 },
     { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
     { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
-    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 }
+    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 },
+    { name: 'Awarded Value Enricher', script: path.join(__dirname, 'awarded_value_enricher.js'), durationMs: 3 * 60 * 1000 }
 ];
 
 // Legacy NIC State Zones (currently maintenance/CAPTCHA-gated): checked periodically every 8 full cycles (~75-90 mins)

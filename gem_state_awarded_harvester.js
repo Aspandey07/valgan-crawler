@@ -17,9 +17,9 @@ const storage = require('./storage');
 const fs = require('fs');
 const path = require('path');
 
-const CONCURRENCY = 2; // Balanced polite 2x concurrency (zero bursts, smooth throughput!)
-const MAX_TARGET_MS = 3 * 60 * 1000; // 3 minutes max per target per pass
-const MAX_PAGES_PER_PASS = 6; // Up to 60 tenders per target before rotating politely
+const CONCURRENCY = 1; // Sequential 1x with automatic session recovery = near 100% real ₹ value & winner capture!
+const MAX_TARGET_MS = 3.5 * 60 * 1000; // 3.5 minutes max per target per pass
+const MAX_PAGES_PER_PASS = 6; // Up to 60 fully enriched tenders per target before rotating politely
 const jitterSleep = (minMs, maxMs) => new Promise(r => setTimeout(r, minMs + Math.floor(Math.random() * (maxMs - minMs))));
 let consecutiveRateLimits = 0;
 let consecutiveTransientErrors = 0;
@@ -366,11 +366,15 @@ async function harvest() {
 
                         try {
                             const deep = await crawler.fetchBidDeepDetails(b_id, isSinglePacket);
-                            const buyerAddr = (deep && deep.buyerAddress) || '';
+                            // STRICT QUALITY GUARD: If deep result fetch failed (network/session drop),
+                            // do NOT save an incomplete "Not Available (₹ 0)" shell! Skip cleanly.
+                            if (!deep) return null;
+
+                            const buyerAddr = deep.buyerAddress || '';
                             const resolvedState = detectState(buyerAddr, target.state);
 
-                            const minName = (deep && deep.ministry) || (doc.ba_official_details_minName ? doc.ba_official_details_minName[0] : 'Government of India');
-                            const deptName = (deep && deep.department) || (doc.ba_official_details_deptName ? doc.ba_official_details_deptName[0] : '');
+                            const minName = deep.ministry || (doc.ba_official_details_minName ? doc.ba_official_details_minName[0] : 'Government of India');
+                            const deptName = deep.department || (doc.ba_official_details_deptName ? doc.ba_official_details_deptName[0] : '');
 
                             return {
                                 tender_id: bid_no,
@@ -381,21 +385,22 @@ async function harvest() {
                                 state: resolvedState,
                                 ministry: minName,
                                 department: deptName,
-                                organization: (deep && deep.organization) || (deptName || minName),
-                                buyer_name: (deep && deep.buyerName) || (doc['b.b_created_by'] ? doc['b.b_created_by'][0] : ''),
+                                organization: deep.organization || (deptName || minName),
+                                buyer_name: deep.buyerName || (doc['b.b_created_by'] ? doc['b.b_created_by'][0] : ''),
                                 buyer_address: buyerAddr,
-                                awarded_person_name: (deep && deep.winnerName) || 'Not Available',
-                                awarded_value: (deep && deep.awardedValue) || 0,
-                                awarded_value_formatted: (deep && deep.awardedValueFormatted) || '₹ 0',
-                                rank: (deep && deep.rank) || 'L1',
+                                awarded_person_name: deep.winnerName || 'Not Available',
+                                awarded_value: deep.awardedValue || 0,
+                                awarded_value_formatted: deep.awardedValueFormatted || '₹ 0',
+                                rank: deep.rank || 'L1',
                                 total_quantity: doc.b_total_quantity ? doc.b_total_quantity[0] : 1,
                                 award_date: doc.final_end_date_sort ? doc.final_end_date_sort[0] : new Date().toISOString(),
-                                bidders: (deep && deep.allBidders) || [],
+                                bidders: deep.allBidders || [],
                                 source: 'Government e-Marketplace (GeM)',
                                 created_at: new Date().toISOString(),
                                 updated_at: new Date().toISOString()
                             };
                         } catch(e) {
+                            if (/403|429|503/.test(String(e.message || ''))) throw e;
                             return null;
                         }
                     }));
