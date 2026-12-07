@@ -432,8 +432,8 @@
         } else {
             const d = p.buyerDetails || {};
             container.innerHTML =
-                inp('rd_bidClass', 'CPWD / PWD / GeM Bidder Class', d.bidderClass || 'Class-I EPC / GeM Registered', 'e.g. Class-I Civil & Electrical') +
-                inp('rd_ministries', 'Target Ministries / Portals', d.targetPortals || 'GeM, CPPP, NHAI, Railways, State PWD', 'GeM, NHAI, PWD') +
+                inp('rd_bidClass', 'Central / State Govt Bidder Class', d.bidderClass || 'Class-I EPC / Govt Registered', 'e.g. Class-I Civil & Electrical') +
+                inp('rd_ministries', 'Target Ministries / Departments', d.targetPortals || 'Central Ministries, NHAI, Railways, State PWD & PSUs', 'Central, NHAI, PWD') +
                 inp('rd_bidCap', 'Annual Bidding Capacity', p.capacity || d.biddingCapacity || '', 'e.g. ₹ 50 Crore') +
                 inp('rd_msme', 'MSME Udyam / NSIC Number', d.udyamNo || '', 'e.g. UDYAM-BR-26-0012345');
         }

@@ -108,7 +108,7 @@ function enrichOfficialUrls(t, isAwarded = false) {
             }
         }
         if (!t.unit_id) t.unit_id = 'cppp';
-        if (!t.unit_short_name) t.unit_short_name = (t.ministry || t.department || 'Central / GeM').slice(0, 28);
+        if (!t.unit_short_name) t.unit_short_name = (t.ministry || t.department || 'Authorized Govt Source').slice(0, 28);
         if (!t.contract_value_numeric && t.awarded_value) t.contract_value_numeric = parseFloat(t.awarded_value);
         if (!t.contract_value_formatted && t.awarded_value_formatted) t.contract_value_formatted = t.awarded_value_formatted;
         if (!t.contractor_name && t.awarded_person_name) t.contractor_name = t.awarded_person_name;
@@ -117,12 +117,21 @@ function enrichOfficialUrls(t, isAwarded = false) {
             if (!t.detail_url) t.detail_url = `https://bidplus.gem.gov.in/showbidDocument/${t.internal_id}`;
         }
         t.official_url = t.award_result_url || t.detail_url || t.tender_url || '';
+        if (t.source && /gem|cppp|gepnic|nic|spmcil|igmk|nextenders|etenders|eprocure/i.test(String(t.source))) {
+            t.source = 'Authorized Govt Procurement Registry';
+        }
     } else {
         const url = t.detail_url || t.tender_url || t.official_url || '';
         if (url) {
             t.tender_url = t.tender_url || url;
             t.detail_url = t.detail_url || url;
             t.official_url = url;
+        }
+        if (t.source && /gem|cppp|gepnic|nic|spmcil|nextenders|etenders|eprocure|bhel|isro|gail|bpcl|eil/i.test(String(t.source))) {
+            const st = t.state || t.source_state || '';
+            t.source = st && st !== 'National' && st !== 'India'
+                ? `Authorized Govt Portal (${st})`
+                : 'Authorized Govt Procurement Portal';
         }
     }
     return t;
@@ -1549,8 +1558,8 @@ const storage = {
 
         const unitStats = {
             all: { name: 'All Verified Awarded Contracts', count: m.awardedTotal, value: m.totalVal, crores: (m.totalVal / 10000000).toFixed(2), formatted: formatINR(m.totalVal) },
-            cppp: { name: 'GeM & Central Portals Awarded', count: m.baseAwarded + m.streamCount, value: m.totalVal, crores: (m.totalVal / 10000000).toFixed(2), formatted: formatINR(m.totalVal) },
-            igmk: { name: 'SPMCIL / India Govt Mint Units', count: m.igmkCount, value: 0, crores: '0.00', formatted: 'Refer AOC' },
+            cppp: { name: 'Central & State Govt Awarded', count: m.baseAwarded + m.streamCount, value: m.totalVal, crores: (m.totalVal / 10000000).toFixed(2), formatted: formatINR(m.totalVal) },
+            igmk: { name: 'Central PSU Units', count: m.igmkCount, value: 0, crores: '0.00', formatted: 'Refer AOC' },
             igmmumbai: { name: 'IGM Mumbai', count: countBySubUnit('igmmumbai') },
             bnpdewas: { name: 'BNP Dewas', count: countBySubUnit('bnpdewas') },
             ispnashik: { name: 'ISP Nashik', count: countBySubUnit('ispnashik') },

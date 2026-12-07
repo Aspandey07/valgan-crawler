@@ -209,7 +209,7 @@
                 'Winning contractor identity, L1/L2/L3 bid spread, and work order details require Single Unlock or Contractor Pro.';
         } else {
             document.getElementById('pwContextMessage').innerText =
-                'Full GePNIC specifications, BOQ documents, and official portal links require Single Unlock or Contractor Pro.';
+                'Full authorized government specifications, BOQ documents, and official portal links require Single Unlock or Contractor Pro.';
         }
 
         modal.classList.remove('hidden');

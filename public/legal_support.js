@@ -9,7 +9,7 @@
             body: `
                 <p>Welcome to <strong>TradeOS India</strong>. By accessing or registering an account on this platform, you agree to the following commercial terms:</p>
                 <ul class="list-disc pl-5 space-y-1.5 mt-2">
-                    <li><strong>Official Portal Verification:</strong> TradeOS aggregates and indexes public government procurement notices and award records from GeM, CPPP, Bihar eProc2, SPMCIL, and State portals. Users must verify final corrigenda, BOQ amendments, and submission deadlines on the linked official government portal before submitting bids.</li>
+                    <li><strong>Official Portal Verification:</strong> TradeOS aggregates and indexes public government procurement notices and award records from authorized Central Government, State Government, and Public Sector Undertaking (PSU) procurement portals. Users must verify final corrigenda, BOQ amendments, and submission deadlines on the linked official government portal before submitting bids.</li>
                     <li><strong>Account &amp; Role Accuracy:</strong> Users registering under any of the 6 onboarding roles (Bidder/EPC, Subcontractor, Machinery Owner, Material Supplier, Labour Contractor, Financier) warrant that submitted company, GSTIN, PAN, and bank details belong to an authorized business entity.</li>
                     <li><strong>Permitted Use:</strong> Subscription access is licensed for internal bidding and procurement intelligence. Automated bulk reselling or unauthorized redistribution of exported datasets is prohibited.</li>
                     <li><strong>Governing Law:</strong> Governed by the laws of India, subject to the jurisdiction of courts in Gurugram / New Delhi, India.</li>
