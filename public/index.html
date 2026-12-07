@@ -11,6 +11,13 @@
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
         body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        /* Fix Windows Chrome/Edge white-on-white <option> text inside dark-themed <select> elements */
+        select.text-white option,
+        select.bg-transparent option,
+        #crawlerTargetSelect option {
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
         .gradient-header {
             background: linear-gradient(135deg, #090d16 0%, #0f172a 40%, #064e3b 100%);
         }
@@ -644,7 +651,7 @@
                         <label for="crawlerTargetSelect" class="text-[11px] font-bold text-slate-400 mr-2 flex items-center gap-1">
                             <i class="fa-solid fa-database text-emerald-400"></i> Database Source:
                         </label>
-                        <select id="crawlerTargetSelect" class="bg-transparent text-xs text-white font-bold focus:outline-none cursor-pointer">
+                        <select id="crawlerTargetSelect" class="bg-slate-900 text-xs text-white font-bold focus:outline-none cursor-pointer rounded-md px-1 py-0.5">
                             <!-- Dynamically populated according to active master mode -->
                         </select>
                     </div>
