@@ -629,19 +629,24 @@ let latestAwardedCache = [];
 const latestAwardedMap = new Map();
 let lastStreamMtime = 0;
 let lastStreamSize = 0;
+let lastOverridesMtime = 0;
 
 function getLatestAwardedTenders(maxItems = RAM_FRONT_LIMIT) {
     let currentMtime = 0;
     let currentSize = 0;
+    let currentOverridesMtime = 0;
     try {
         if (fs.existsSync(AWARDED_STREAM_DB)) {
             const s = fs.statSync(AWARDED_STREAM_DB);
             currentMtime = s.mtimeMs;
             currentSize = s.size;
         }
+        if (fs.existsSync(AWARDED_ENRICHED_FILE)) {
+            currentOverridesMtime = fs.statSync(AWARDED_ENRICHED_FILE).mtimeMs;
+        }
     } catch (e) {}
 
-    if (latestAwardedCache.length > 0 && lastStreamMtime === currentMtime && lastStreamSize === currentSize) {
+    if (latestAwardedCache.length > 0 && lastStreamMtime === currentMtime && lastStreamSize === currentSize && lastOverridesMtime === currentOverridesMtime) {
         return latestAwardedCache;
     }
 
@@ -679,7 +684,14 @@ function getLatestAwardedTenders(maxItems = RAM_FRONT_LIMIT) {
         }
     }
 
-    items.sort((a, b) => (b._date_ms || 0) - (a._date_ms || 0));
+    // Prioritize 100% complete contracts (verified ₹ value + L1 winner) first, newest-first within each group!
+    const hasVerifiedValue = (t) => (Number(t.awarded_value || t.contract_value_numeric) || 0) > 0 && t.awarded_person_name && t.awarded_person_name !== 'Not Available';
+    items.sort((a, b) => {
+        const fa = hasVerifiedValue(a) ? 1 : 0;
+        const fb = hasVerifiedValue(b) ? 1 : 0;
+        if (fa !== fb) return fb - fa;
+        return (b._date_ms || 0) - (a._date_ms || 0);
+    });
     latestAwardedCache = balanceDiversity(items, 2).slice(0, maxItems);
 
     latestAwardedMap.clear();
@@ -691,6 +703,7 @@ function getLatestAwardedTenders(maxItems = RAM_FRONT_LIMIT) {
 
     lastStreamMtime = currentMtime;
     lastStreamSize = currentSize;
+    lastOverridesMtime = currentOverridesMtime;
     return latestAwardedCache;
 }
 
