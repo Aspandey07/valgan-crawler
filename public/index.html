@@ -350,7 +350,13 @@
                 <button type="button" onclick="switchMasterMode('live')" id="navLinkLive" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <span>Live Tenders</span>
-                    <span id="navLiveBadge" class="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-emerald-200/90">1.46L</span>
+                    <span id="navLiveBadge" class="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-emerald-200/90">36k</span>
+                </button>
+
+                <button type="button" onclick="switchMasterMode('closed')" id="navLinkClosed" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
+                    <i class="fa-solid fa-box-archive text-rose-500 text-[10px]"></i>
+                    <span>Closed</span>
+                    <span id="navClosedBadge" class="bg-rose-50 text-rose-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-rose-200/90">1.37L</span>
                 </button>
 
                 <button type="button" onclick="switchMasterMode('awarded')" id="navLinkTenders" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
@@ -512,7 +518,11 @@
                 </button>
                 <button onclick="closeMobileMenu(); switchMasterMode('live')" class="px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-left flex items-center justify-between">
                     <span>Live Tenders</span>
-                    <span id="mobileLiveBadge" class="font-mono text-[10px]">1.46L</span>
+                    <span id="mobileLiveBadge" class="font-mono text-[10px]">36k</span>
+                </button>
+                <button onclick="closeMobileMenu(); switchMasterMode('closed')" class="px-3 py-2.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-left flex items-center justify-between">
+                    <span>Closed Tenders</span>
+                    <span id="mobileClosedBadge" class="font-mono text-[10px]">1.37L</span>
                 </button>
                 <button onclick="closeMobileMenu(); switchMasterMode('awarded')" class="px-3 py-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-left flex items-center justify-between">
                     <span>Awarded</span>
@@ -656,11 +666,16 @@
 
             <!-- Master 3-Mode Segmented Control Switcher -->
             <div class="mt-6 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/10 pt-4">
-                <div class="w-full sm:w-auto bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80 shadow-2xl flex flex-wrap sm:flex-nowrap items-center max-w-3xl gap-1">
+                <div class="w-full sm:w-auto bg-slate-900/90 p-1.5 rounded-2xl border border-slate-700/80 shadow-2xl flex flex-wrap sm:flex-nowrap items-center max-w-4xl gap-1">
                     <button onclick="switchMasterMode('live')" id="modeBtn-live" class="flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
                         <span class="tracking-wide uppercase">Live Tenders</span>
-                        <span id="modeCountLive" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/30 text-emerald-300">1,40,543</span>
+                        <span id="modeCountLive" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/30 text-emerald-300">35,700</span>
+                    </button>
+                    <button onclick="switchMasterMode('closed')" id="modeBtn-closed" class="flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10">
+                        <i class="fa-solid fa-box-archive text-rose-400"></i>
+                        <span class="tracking-wide uppercase">Closed Tenders</span>
+                        <span id="modeCountClosed" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-rose-500/30 text-rose-300">1,37,240</span>
                     </button>
                     <button onclick="switchMasterMode('awarded')" id="modeBtn-awarded" class="flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2">
                         <i class="fa-solid fa-trophy text-amber-400"></i>
@@ -719,6 +734,11 @@
                     <i class="fa-solid fa-location-dot text-rose-400"></i>
                     <span>Bihar State e-Procurement</span>
                     <span id="badge-bihar" class="bg-rose-900/60 text-rose-300 text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold">1,017 Live</span>
+                </button>
+                <button onclick="switchMasterMode('closed')" id="tab-closed" class="px-3.5 py-2 rounded-lg text-xs font-bold transition flex items-center space-x-2 text-rose-200 hover:bg-white/10">
+                    <i class="fa-solid fa-box-archive text-rose-400"></i>
+                    <span>Closed Archive</span>
+                    <span id="badge-closed" class="bg-rose-900/60 text-rose-300 text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold">1,37,240</span>
                 </button>
             </div>
 
@@ -3002,7 +3022,7 @@
         }
 
         function setActiveHeaderLink(activeId) {
-            const railIds = ['navLinkMarketplace', 'navLinkLive', 'navLinkTenders', 'navLinkServices', 'navLinkOrganisations'];
+            const railIds = ['navLinkMarketplace', 'navLinkLive', 'navLinkClosed', 'navLinkTenders', 'navLinkServices', 'navLinkOrganisations'];
             railIds.forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
@@ -3030,6 +3050,7 @@
         function switchMasterMode(mode) {
             masterMode = mode;
             const btnLive = document.getElementById('modeBtn-live');
+            const btnClosed = document.getElementById('modeBtn-closed');
             const btnAwarded = document.getElementById('modeBtn-awarded');
             const btnMarketplace = document.getElementById('modeBtn-marketplace');
             const liveSubTabs = document.getElementById('liveSubTabsContainer');
@@ -3088,6 +3109,7 @@
             if (mode === 'marketplace') {
                 if (btnMarketplace) btnMarketplace.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 bg-cyan-500 text-slate-950 shadow-lg';
                 if (btnLive) btnLive.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
+                if (btnClosed) btnClosed.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
                 if (btnAwarded) btnAwarded.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
 
                 setActiveHeaderLink('navLinkMarketplace');
@@ -3116,8 +3138,9 @@
 
             if (mode === 'live') {
                 setActiveHeaderLink('navLinkLive');
-                syncRouteUrl('/live-tenders', 'TradeOS | Live Government Tenders (1.40L)');
+                syncRouteUrl('/live-tenders', 'TradeOS | Live Government Tenders');
                 btnLive.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 bg-emerald-500 text-slate-950 shadow-lg';
+                if (btnClosed) btnClosed.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
                 btnAwarded.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
                 
                 liveSubTabs.classList.remove('hidden');
@@ -3127,14 +3150,29 @@
                 crawlBtnText.innerText = 'Sync Live Database';
 
                 // Switch to active live tab
-                if (currentTab === 'awarded' || currentTab === 'igmk') {
+                if (currentTab === 'awarded' || currentTab === 'igmk' || currentTab === 'closed') {
                     currentTab = 'all_active';
                 }
+            } else if (mode === 'closed') {
+                setActiveHeaderLink('navLinkClosed');
+                syncRouteUrl('/closed-tenders', 'TradeOS | Closed Tenders Archive');
+                if (btnClosed) btnClosed.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 bg-rose-500 text-white shadow-lg';
+                btnLive.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
+                btnAwarded.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
+
+                liveSubTabs.classList.add('hidden');
+                awardedPills.classList.add('hidden');
+                if (stPills) stPills.classList.add('hidden');
+                targetSelect.innerHTML = LIVE_CRAWLER_OPTIONS;
+                crawlBtnText.innerText = 'Sync Live Database';
+
+                currentTab = 'closed';
             } else {
                 setActiveHeaderLink('navLinkTenders');
                 syncRouteUrl('/awarded', 'TradeOS | Awarded Contracts & Bid Rates');
                 btnAwarded.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 bg-amber-400 text-slate-950 shadow-lg';
                 btnLive.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
+                if (btnClosed) btnClosed.className = 'flex-1 sm:flex-none py-2 px-4 rounded-xl text-xs font-black transition-all duration-200 flex items-center justify-center space-x-2 text-slate-300 hover:text-white hover:bg-white/10';
                 
                 liveSubTabs.classList.add('hidden');
                 awardedPills.classList.remove('hidden');
@@ -3182,6 +3220,16 @@
                 document.getElementById('statTopWinnerWins').innerText = 'EMD, Fee, Desc, Dates, Authority';
                 document.getElementById('card4Label').innerText = 'National Database Engine';
                 document.getElementById('card4Sub').innerText = 'Pan-India Central & State Portals Operational';
+            } else if (masterMode === 'closed') {
+                document.getElementById('card1Label').innerText = 'Closed Tenders Archive';
+                document.getElementById('card1Sub').innerHTML = 'Past Closing Dates: <span class="font-bold text-rose-700">Auto-Archived</span>';
+                document.getElementById('card2Label').innerText = 'Archive Retention';
+                document.getElementById('card2Sub').innerHTML = 'Historical Reference: <span class="font-bold text-slate-700">100% Preserved</span>';
+                document.getElementById('card3Label').innerText = 'Archive Scope';
+                document.getElementById('statTopWinner').innerText = 'Closed / Expired';
+                document.getElementById('statTopWinnerWins').innerText = 'GeM, NIC States, Bihar & PSUs';
+                document.getElementById('card4Label').innerText = 'Auto-Archival Engine';
+                document.getElementById('card4Sub').innerText = 'Expired tenders automatically move here';
             } else {
                 document.getElementById('card1Label').innerText = 'Awarded Contracts';
                 document.getElementById('card1Sub').innerHTML = 'Portals: <span class="font-bold text-slate-700">CPPP, GeM, SPMCIL, States</span>';
@@ -3303,6 +3351,8 @@ function switchTab(tab) {
                 syncRouteUrl('/organisations', 'TradeOS | Procuring Organisations Directory');
             } else if (tab === 'awarded') {
                 if (masterMode !== 'awarded') switchMasterMode('awarded');
+            } else if (tab === 'closed') {
+                if (masterMode !== 'closed') switchMasterMode('closed');
             } else {
                 if (masterMode !== 'live') switchMasterMode('live');
             }
@@ -3387,11 +3437,14 @@ function switchTab(tab) {
                 if (el && val !== undefined && val !== null) el.innerText = val;
             };
 
-            const totalActive = (data.zones && data.zones.total_active) ? Number(data.zones.total_active) : 140543;
+            const totalActive = (data.zones && data.zones.total_active) ? Number(data.zones.total_active) : 35700;
+            const totalClosed = Number(data.closed_count || (data.zones && data.zones.closed) || 0);
             const totalAwarded = Number(data.awarded_count || 205895);
             const totalActiveFmt = Number(totalActive).toLocaleString('en-IN');
+            const totalClosedFmt = Number(totalClosed).toLocaleString('en-IN');
             const totalAwardedFmt = Number(totalAwarded).toLocaleString('en-IN');
-            const liveShort = (totalActive >= 100000) ? (totalActive / 100000).toFixed(2) + 'L' : (totalActive / 1000).toFixed(0) + 'k';
+            const liveShort = (totalActive >= 100000) ? (totalActive / 100000).toFixed(2) + 'L' : (totalActive / 1000).toFixed(1) + 'k';
+            const closedShort = (totalClosed >= 100000) ? (totalClosed / 100000).toFixed(2) + 'L' : (totalClosed / 1000).toFixed(1) + 'k';
             const awardedShort = (totalAwarded >= 100000) ? (totalAwarded / 100000).toFixed(2) + 'L' : (totalAwarded / 1000).toFixed(0) + 'k';
             const awardedK = Math.round(totalAwarded / 1000) + 'k';
 
@@ -3408,13 +3461,17 @@ function switchTab(tab) {
 
             // 2. Navigation & Drawer Badges
             setTxt('navLiveBadge', liveShort);
+            setTxt('navClosedBadge', closedShort);
             setTxt('navAwardedBadge', awardedShort);
             setTxt('mobileLiveBadge', liveShort);
+            setTxt('mobileClosedBadge', closedShort);
             setTxt('mobileAwardedBadge', awardedShort);
 
             // 3. Main Mode Segmented Control Badges
             setTxt('modeCountLive', totalActiveFmt);
+            setTxt('modeCountClosed', totalClosedFmt);
             setTxt('modeCountAwarded', totalAwardedFmt);
+            setTxt('badge-closed', totalClosedFmt);
 
             // 4. KPI Card Metric
             setTxt('statTotalActive', totalActiveFmt);
@@ -3810,10 +3867,19 @@ function switchTab(tab) {
                                 <span class="text-[10px] text-slate-400 block">${fee}</span>
                             </td>
                             <td class="py-3 px-4 text-xs font-bold text-slate-700 whitespace-nowrap">
-                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold ${isClosingSoon(closing) ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'text-slate-700'}">
-                                    <i class="fa-regular fa-clock text-[10px] ${isClosingSoon(closing) ? 'text-rose-600 animate-pulse' : 'text-amber-500'}"></i>
-                                    <span>${closing}</span>
-                                </span>
+                                ${(currentTab === 'closed' || t._is_closed || t.tender_status === 'CLOSED') ? `
+                                    <div class="flex flex-col items-start gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200 uppercase">
+                                            <i class="fa-solid fa-lock text-[9px]"></i> Closed
+                                        </span>
+                                        <span class="text-[11px] font-medium text-slate-500">${closing}</span>
+                                    </div>
+                                ` : `
+                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold ${isClosingSoon(closing) ? 'bg-rose-50 text-rose-800 border border-rose-200' : 'text-slate-700'}">
+                                        <i class="fa-regular fa-clock text-[10px] ${isClosingSoon(closing) ? 'text-rose-600 animate-pulse' : 'text-amber-500'}"></i>
+                                        <span>${closing}</span>
+                                    </span>
+                                `}
                             </td>
                             <td class="py-3 px-4 max-w-[100px] text-xs text-slate-500">
                                 <p class="truncate font-medium" title="${loc}">${loc}</p>
@@ -4969,6 +5035,8 @@ function switchTab(tab) {
                 if (path === '/live-tenders' || path === '/live_tenders' || path.includes('live') || mode === 'live' || (tab && ['zone1', 'zone2', 'zone3', 'central', 'bihar', 'all_active'].includes(tab))) {
                     switchMasterMode('live');
                     if (tab) switchTab(tab);
+                } else if (path === '/closed-tenders' || path === '/closed' || mode === 'closed' || tab === 'closed') {
+                    switchMasterMode('closed');
                 } else if (path === '/awarded' || mode === 'awarded' || tab === 'awarded') {
                     switchMasterMode('awarded');
                 } else if (path === '/organisations' || tab === 'organisations') {

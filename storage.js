@@ -6,6 +6,7 @@ const AWARDED_DB = path.join(DATA_DIR, 'awarded_tenders.json');
 const AWARDED_STREAM_DB = path.join(DATA_DIR, 'awarded_tenders_stream.jsonl');
 const AWARDED_KEYS_FILE = path.join(DATA_DIR, 'awarded_keys.json');
 const AWARDED_ENRICHED_FILE = path.join(DATA_DIR, 'awarded_enriched_overrides.json');
+const EXPIRED_ARCHIVE_DB = path.join(DATA_DIR, 'expired_tenders_archive.jsonl');
 const CONTRACTORS_FILE = path.join(DATA_DIR, 'contractor_profiles.json');
 const SOURCE_REPORT_FILE = path.join(DATA_DIR, 'verified_source_report.json');
 const IGMK_DB = path.join(__dirname, 'igmk_awarded_crawler', 'data', 'igmk_awarded_tenders.json');
@@ -707,6 +708,75 @@ function getLatestAwardedTenders(maxItems = RAM_FRONT_LIMIT) {
     return latestAwardedCache;
 }
 
+// TIER-1 RAM BUFFER: LATEST 5,000 CLOSED/EXPIRED TENDERS (from expired_tenders_archive.jsonl)
+let latestClosedCache = [];
+const latestClosedMap = new Map();
+let lastClosedMtime = 0;
+let lastClosedSize = 0;
+
+function getLatestClosedTenders(maxItems = RAM_FRONT_LIMIT) {
+    let currentMtime = 0;
+    let currentSize = 0;
+    try {
+        if (fs.existsSync(EXPIRED_ARCHIVE_DB)) {
+            const s = fs.statSync(EXPIRED_ARCHIVE_DB);
+            currentMtime = s.mtimeMs;
+            currentSize = s.size;
+        }
+    } catch (e) {}
+
+    if (latestClosedCache.length > 0 && lastClosedMtime === currentMtime && lastClosedSize === currentSize) {
+        return latestClosedCache;
+    }
+
+    const items = [];
+    const seen = new Set();
+    if (fs.existsSync(EXPIRED_ARCHIVE_DB) && currentSize > 0) {
+        try {
+            const readBytes = Math.min(currentSize, 15 * 1024 * 1024);
+            const startPos = currentSize - readBytes;
+            const buf = Buffer.alloc(readBytes);
+            const fd = fs.openSync(EXPIRED_ARCHIVE_DB, 'r');
+            fs.readSync(fd, buf, 0, readBytes, startPos);
+            fs.closeSync(fd);
+
+            const lines = buf.toString('utf8').split('\n');
+            if (startPos > 0 && lines.length > 0) lines.shift();
+
+            for (let i = lines.length - 1; i >= 0 && items.length < maxItems; i--) {
+                const l = lines[i].trim();
+                if (!l) continue;
+                try {
+                    const t = JSON.parse(l);
+                    const id = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim();
+                    if (id && !seen.has(id)) {
+                        seen.add(id);
+                        enrichOfficialUrls(t, false);
+                        t.tender_status = 'CLOSED';
+                        t._is_closed = true;
+                        t._date_ms = parseDateMs(t.closing_date || t.bid_submission_end_date || t.published_date || t._archived_at || 0);
+                        items.push(t);
+                    }
+                } catch (e) {}
+            }
+        } catch (e) {
+            console.error('Error reading closed archive tail:', e.message);
+        }
+    }
+
+    items.sort((a, b) => (b._date_ms || 0) - (a._date_ms || 0));
+    latestClosedCache = items.slice(0, maxItems);
+    latestClosedMap.clear();
+    for (const t of latestClosedCache) {
+        if (t.tender_id) latestClosedMap.set(String(t.tender_id).toLowerCase(), t);
+        if (t.gov_tender_id) latestClosedMap.set(String(t.gov_tender_id).toLowerCase(), t);
+        if (t.tender_ref) latestClosedMap.set(String(t.tender_ref).toLowerCase(), t);
+    }
+    lastClosedMtime = currentMtime;
+    lastClosedSize = currentSize;
+    return latestClosedCache;
+}
+
 // IGMK / SPMCIL Awarded cache (~0.8 MB RAM, 647 real records)
 let igmkCache = [];
 let igmkMtime = 0;
@@ -843,6 +913,17 @@ function dedupeAwardedItems(items) {
 }
 
 function fetchDeepUnfilteredPage(type, unit, start, limit) {
+    // 0. Closed Tenders Archive Deep Pagination (newest->oldest across all 1.37L+ closed tenders)
+    if (type === 'closed') {
+        const items = readJsonlSliceReverse(EXPIRED_ARCHIVE_DB, start, limit);
+        return items.map(t => {
+            enrichOfficialUrls(t, false);
+            t.tender_status = 'CLOSED';
+            t._is_closed = true;
+            return t;
+        });
+    }
+
     // 1. Awarded Deep Pagination: Stream (newest->oldest) -> Base Awarded JSON -> SPMCIL/IGMK
     if (type === 'awarded' || type === 'igmk') {
         const streamIdx = getJsonlOffsetIndex(AWARDED_STREAM_DB);
@@ -1055,6 +1136,7 @@ function computeVerifiedMetrics() {
     const bihar = fs.existsSync(BIHAR_DB) ? (getFastRecordCount(BIHAR_DB) || 0) : 0;
     const totalActive = z1 + z2 + z3 + mass + bihar + psuMeasured;
     const activeOpen = totalActive;
+    const closedTotal = fs.existsSync(EXPIRED_ARCHIVE_DB) ? getIncrementalLineCount(EXPIRED_ARCHIVE_DB) : 0;
 
     const igmkCount = getIgmkAwardedTenders().length || (vc ? vc.awarded_igmk : 647);
     const baseAwarded = vc ? vc.awarded_base : 81516;
@@ -1078,7 +1160,7 @@ function computeVerifiedMetrics() {
     }));
 
     return {
-        z1, z2, z3, mass, bihar, totalActive, activeOpen,
+        z1, z2, z3, mass, bihar, totalActive, activeOpen, closedTotal,
         igmkCount, baseAwarded, streamCount, awardedTotal,
         totalVal, orgCount, uniqueProcuringBodies,
         uniqueContractors: contractorsData.total_unique_contractors || (vc ? vc.unique_contractors : 78739),
@@ -1171,11 +1253,18 @@ const storage = {
             if (streamHits.length > 0) return streamHits[0];
             const baseHits = scanJsonFileForMatches(AWARDED_DB, cleanId, {}, 1, true);
             if (baseHits.length > 0) return baseHits[0];
+        } else if (type === 'closed') {
+            getLatestClosedTenders(RAM_FRONT_LIMIT);
+            if (latestClosedMap.has(cleanId)) return latestClosedMap.get(cleanId);
+            const closedHits = scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, cleanId, {}, 1, false);
+            if (closedHits.length > 0) return closedHits[0];
         } else {
             getLatestActiveTenders(RAM_FRONT_LIMIT);
             if (latestActiveMap.has(cleanId)) return latestActiveMap.get(cleanId);
             const liveHits = searchLiveDisk('all_active', cleanId, {}, 1);
             if (liveHits.length > 0) return liveHits[0];
+            getLatestClosedTenders(RAM_FRONT_LIMIT);
+            if (latestClosedMap.has(cleanId)) return latestClosedMap.get(cleanId);
         }
         return null;
     },
@@ -1252,7 +1341,10 @@ const storage = {
         } else if (type === 'organisations') {
             pool = getOrganisationsData();
             grandTotal = pool.length;
-        } else if (['zone1', 'zone2', 'zone3', 'central', 'mass', 'bihar'].includes(type)) {
+        } else if (type === 'closed') {
+            pool = getLatestClosedTenders(RAM_FRONT_LIMIT);
+            grandTotal = m.closedTotal;
+        } else if (['zone1', 'zone2', 'zone3', 'central', 'mass', 'psu', 'bihar'].includes(type)) {
             pool = getZoneTenders(type);
             if (type === 'zone1') grandTotal = m.z1;
             else if (type === 'zone2') grandTotal = m.z2;
@@ -1365,6 +1457,9 @@ const storage = {
                             const baseMatches = scanJsonFileForMatches(AWARDED_DB, s, { state, minValue }, Math.max(limit, 30), true);
                             diskMatches = diskMatches.concat(baseMatches);
                         }
+                    } else if (type === 'closed') {
+                        diskMatches = scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, s, { state, minValue }, Math.max(limit * 2, 60), false);
+                        diskMatches.forEach(t => { t.tender_status = 'CLOSED'; t._is_closed = true; });
                     } else {
                         diskMatches = searchLiveDisk(type, s, { state, minValue }, Math.max(limit * 2, 60));
                     }
@@ -1390,7 +1485,9 @@ const storage = {
                 const seenIds = new Set(list.map(t => String(t.tender_id || t.tender_no || t.gov_tender_id || '')));
                 const diskMatches = isAwardedType
                     ? searchAwardedStream('', { state, minValue }, Math.max(limit * 2, 50), false)
-                    : searchLiveDisk(type, cleanSt, { state, minValue }, Math.max(limit * 2, 50));
+                    : (type === 'closed'
+                        ? scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, cleanSt, { state, minValue }, Math.max(limit * 2, 50), false)
+                        : searchLiveDisk(type, cleanSt, { state, minValue }, Math.max(limit * 2, 50)));
                 for (const dm of diskMatches) {
                     const id = String(dm.tender_id || dm.tender_no || dm.gov_tender_id || '');
                     if (id && !seenIds.has(id)) {
@@ -1465,6 +1562,7 @@ const storage = {
 
         return {
             awarded_count: m.awardedTotal,
+            closed_count: m.closedTotal,
             igmk_count: m.igmkCount,
             organisations_count: m.orgCount,
             unique_procuring_bodies: m.uniqueProcuringBodies,
@@ -1483,7 +1581,8 @@ const storage = {
                 awarded: m.awardedTotal,
                 organisations: m.orgCount,
                 total_active: m.totalActive,
-                active_open: m.activeOpen
+                active_open: m.activeOpen,
+                closed: m.closedTotal
             },
             last_updated: new Date().toISOString()
         };
