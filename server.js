@@ -893,6 +893,15 @@ app.put('/api/admin/plans', requireAdmin, (req, res) => {
 });
 
 // Query Tenders API (Open access while site is under development)
+app.get('/api/facets', (req, res) => {
+    const type = String(req.query.type || 'all_active');
+    try {
+        res.json(storage.getFilterFacets(type));
+    } catch (err) {
+        res.status(500).json({ error: err.message, states: [], organisations: [] });
+    }
+});
+
 app.get('/api/tenders', (req, res) => {
     const { type = 'awarded', search, state, unit, ministry, minValue, maxValue, page, limit, sortBy } = req.query;
     const result = storage.query({

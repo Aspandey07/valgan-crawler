@@ -1412,9 +1412,27 @@ const storage = {
             }
         }
 
-        // Ministry filter
+        // Ministry / Organisation filter (supports exact bucket regexes + disk fallback!)
+        const ORG_QUERY_REGEX = {
+            railway: /railway|irctc|rvnl|rites|ircon|concor|metro rail/i,
+            defence: /defence|military|air force|army|navy|drdo|ordnance|hal\b|bel\b/i,
+            health: /health|aiims|hospital|medical|esic|pharma/i,
+            education: /education|university|iit\b|nit\b|school|college|kendriya|navodaya|icar/i,
+            petroleum: /petroleum|bpcl|hpcl|iocl|ongc|gail|oil india|eil\b|engineers india/i,
+            power: /bhel|ntpc|powergrid|coal india|nhpc|power|energy|electricity|steel|sail\b/i,
+            road: /pwd|cpwd|highway|nhai|road|public works|pmgsy|rural works|bridges/i,
+            space: /isro|space|atomic|barc|npcil/i,
+            water: /water|jal shakti|irrigation|phed|drinking water|drainage/i,
+            municipal: /municipal|nagar nigam|smart city|urban|housing|development authority/i,
+            airport: /airport|aviation|aai\b|port trust|shipping/i,
+            telecom: /telecom|bsnl|meity|electronics|information technology|railtel/i,
+            police: /police|crpf|bsf|cisf|home affairs|home guard/i,
+            agriculture: /agriculture|food corporation|fci\b|forest|horticulture|animal husbandry/i,
+            bank: /bank|finance|revenue|tax|customs|insurance|mint|security printing/i
+        };
         if (ministry && ministry !== 'all') {
             const minKey = ministry.toLowerCase().trim();
+            const minRx = ORG_QUERY_REGEX[minKey] || null;
             if (minKey === 'civil' || minKey === 'non_military') {
                 list = list.filter(t => {
                     const txt = `${t.ministry || ''} ${t.department || ''} ${t.org_chain || ''} ${t.organization || ''}`.toLowerCase();
@@ -1427,9 +1445,31 @@ const storage = {
                 });
             } else {
                 list = list.filter(t => {
-                    const txt = `${t.ministry || ''} ${t.department || ''} ${t.org_chain || ''} ${t.organization || ''} ${t.title || ''}`.toLowerCase();
-                    return txt.includes(minKey);
+                    const txt = `${t.ministry || ''} ${t.department || ''} ${t.org_chain || ''} ${t.organization || ''} ${t.unit_name || ''} ${t.title || ''}`.toLowerCase();
+                    return minRx ? minRx.test(txt) : txt.includes(minKey);
                 });
+                // Disk fallback if RAM 5k has few matches for this organisation
+                const minNeeded = Math.max(limit * 3, 60);
+                if (list.length < minNeeded && !cleanSearch && type !== 'organisations') {
+                    const seenIds = new Set(list.map(t => String(t.tender_id || t.tender_no || t.gov_tender_id || '')));
+                    const diskQuery = minKey.replace(/_/g, ' ');
+                    let diskMatches = [];
+                    if (isAwardedType) {
+                        diskMatches = searchAwardedStream(diskQuery, { state, minValue }, minNeeded, false);
+                    } else if (type === 'closed') {
+                        diskMatches = scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, diskQuery, { state, minValue }, minNeeded, false);
+                        diskMatches.forEach(t => { t.tender_status = 'CLOSED'; t._is_closed = true; });
+                    } else {
+                        diskMatches = searchLiveDisk(type, diskQuery, { state, minValue }, minNeeded);
+                    }
+                    for (const dm of diskMatches) {
+                        const id = String(dm.tender_id || dm.tender_no || dm.gov_tender_id || '');
+                        if (id && !seenIds.has(id)) {
+                            seenIds.add(id);
+                            list.push(dm);
+                        }
+                    }
+                }
             }
         }
 
@@ -1486,17 +1526,28 @@ const storage = {
         // State filter
         if (state && state !== 'all') {
             const cleanSt = state.trim().toLowerCase().replace(/_/g, ' ');
+            const matchStateTxt = (combined) => {
+                if (combined.includes(cleanSt)) return true;
+                if (cleanSt.includes('jammu') && (combined.includes('jammu') || combined.includes('kashmir'))) return true;
+                if (cleanSt === 'odisha' && combined.includes('orissa')) return true;
+                return false;
+            };
             list = list.filter(t => {
                 const combined = [t.source_state, t.state, t.state_ut, t.buyer_address, t.organization, t.org_chain, t.location].filter(Boolean).join(' ').toLowerCase();
-                return combined.includes(cleanSt);
+                return matchStateTxt(combined);
             });
-            if (list.length < limit && !cleanSearch && type !== 'organisations') {
+            const stateNeeded = Math.max(limit * 5, 120);
+            if (list.length < stateNeeded && !cleanSearch && type !== 'organisations') {
                 const seenIds = new Set(list.map(t => String(t.tender_id || t.tender_no || t.gov_tender_id || '')));
+                const diskKey = cleanSt.includes('jammu') ? 'jammu' : cleanSt;
                 const diskMatches = isAwardedType
-                    ? searchAwardedStream('', { state, minValue }, Math.max(limit * 2, 50), false)
+                    ? searchAwardedStream('', { state, minValue }, stateNeeded, false)
                     : (type === 'closed'
-                        ? scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, cleanSt, { state, minValue }, Math.max(limit * 2, 50), false)
-                        : searchLiveDisk(type, cleanSt, { state, minValue }, Math.max(limit * 2, 50)));
+                        ? scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, diskKey, { state, minValue }, stateNeeded, false)
+                        : searchLiveDisk(type, diskKey, { state, minValue }, stateNeeded));
+                if (type === 'closed') {
+                    diskMatches.forEach(t => { t.tender_status = 'CLOSED'; t._is_closed = true; });
+                }
                 for (const dm of diskMatches) {
                     const id = String(dm.tender_id || dm.tender_no || dm.gov_tender_id || '');
                     if (id && !seenIds.has(id)) {
@@ -1595,6 +1646,173 @@ const storage = {
             },
             last_updated: new Date().toISOString()
         };
+    },
+
+    // ---------------------------------------------------------
+    // LIVE STATE-WISE & ORGANISATION-WISE FACETS (Real Counts!)
+    // ---------------------------------------------------------
+    _facetsCache: {},
+    getFilterFacets(type = 'all_active') {
+        const mode = (type === 'awarded' || type === 'igmk') ? 'awarded' : (type === 'closed' ? 'closed' : 'live');
+        const now = Date.now();
+        const cached = this._facetsCache[mode];
+        if (cached && (now - cached.ts) < 60000) return cached.data;
+
+        const CANON_STATES = [
+            'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh',
+            'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh',
+            'Jammu & Kashmir', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+            'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha',
+            'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
+            'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+        ];
+        const stateCounts = {};
+        const orgCounts = {};
+        const addCount = (map, k, inc = 1) => {
+            const key = String(k || '').trim();
+            if (!key) return;
+            map[key] = (map[key] || 0) + inc;
+        };
+
+        const normalizeState = (raw) => {
+            const s = String(raw || '').replace(/_/g, ' ').trim();
+            if (!s || /^na$|^india$|^national$|^central/i.test(s)) return '';
+            const low = s.toLowerCase();
+            for (const cs of CANON_STATES) {
+                if (low === cs.toLowerCase() || low.includes(cs.toLowerCase())) return cs;
+            }
+            if (low.includes('orissa')) return 'Odisha';
+            if (low.includes('bengal')) return 'West Bengal';
+            if (low.includes('maharashtra') || low.includes('mumbai') || low.includes('pune')) return 'Maharashtra';
+            if (low.includes('delhi') || low.includes('new delhi')) return 'Delhi';
+            if (low.includes('jammu') || low.includes('kashmir')) return 'Jammu & Kashmir';
+            return '';
+        };
+
+        const ORG_BUCKETS = [
+            ['Indian Railways', /railway|irctc|rvnl|rites|ircon|concor|metro rail/i],
+            ['Ministry of Defence', /defence|military|air force|army|navy|drdo|ordnance|hal\b|bel\b/i],
+            ['Ministry of Health & AIIMS', /health|aiims|hospital|medical|esic|pharma/i],
+            ['Ministry of Education & IIT/NIT', /education|university|iit\b|nit\b|school|college|kendriya|navodaya|icar/i],
+            ['Petroleum, Oil & Gas PSUs', /petroleum|bpcl|hpcl|iocl|ongc|gail|oil india|eil\b|engineers india/i],
+            ['Power, Coal & Heavy Industry', /bhel|ntpc|powergrid|coal india|nhpc|power|energy|electricity|steel|sail\b/i],
+            ['Roads, Highways & Public Works (PWD/CPWD)', /pwd|cpwd|highway|nhai|road|public works|pmgsy|rural works|bridges/i],
+            ['Space & Atomic Energy (ISRO/BARC/NPCIL)', /isro|space|atomic|barc|npcil/i],
+            ['Water Resources, Jal Shakti & Irrigation', /water|jal shakti|irrigation|phed|drinking water|drainage/i],
+            ['Urban Development & Municipal Bodies', /municipal|nagar nigam|smart city|urban|housing|development authority|hudco/i],
+            ['Airports, Aviation & Ports', /airport|aviation|aai\b|port trust|shipping/i],
+            ['Telecom, Electronics & IT', /telecom|bsnl|meity|electronics|information technology|hartron|railtel/i],
+            ['Police & Home Affairs', /police|crpf|bsf|cisf|home affairs|home guard/i],
+            ['Agriculture, Food & Forestry', /agriculture|food corporation|fci\b|forest|horticulture|animal husbandry/i],
+            ['Finance, Banking & Revenue', /bank|finance|revenue|tax|customs|insurance|spmcil|mint|security printing/i]
+        ];
+
+        const PORTAL_BRAND_RX = /\b(gem|cppp|gepnic|nic|nextenders|spmcil|igm|hartron|hudco|eprocure|etenders)\b/i;
+        const sanitizeOrgLabel = (raw) => {
+            let s = String(raw || '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+            if (!s || PORTAL_BRAND_RX.test(s)) return '';
+            return s;
+        };
+
+        const classifyOrg = (t) => {
+            const rawOrg = String(t.org_chain || t.organization_chain || t.ministry || t.department || t.organization || t.unit_name || '').trim();
+            const low = rawOrg.toLowerCase();
+            for (const [label, rx] of ORG_BUCKETS) {
+                if (rx.test(low)) return label;
+            }
+            const clean = sanitizeOrgLabel(rawOrg.split('->')[0].split('—')[0].split('(')[0].trim());
+            return clean.length >= 4 && clean.length <= 55 ? clean : 'Other Govt Departments';
+        };
+
+        if (mode === 'live') {
+            // Exact real counts across all 6 active open DB files!
+            const files = [MASS_DB, PSU_DB, BIHAR_DB, ZONE1_DB, ZONE2_DB, ZONE3_DB];
+            for (const fp of files) {
+                if (!fs.existsSync(fp)) continue;
+                try {
+                    const parsed = JSON.parse(fs.readFileSync(fp, 'utf8'));
+                    const arr = Array.isArray(parsed) ? parsed : Object.values(parsed);
+                    for (const t of arr) {
+                        if (!t || typeof t !== 'object') continue;
+                        const st = normalizeState(t.state || t.source_state || t.location || t.org_chain || '');
+                        if (st) addCount(stateCounts, st, 1);
+                        addCount(orgCounts, classifyOrg(t), 1);
+                    }
+                } catch (e) {}
+            }
+        } else if (mode === 'closed') {
+            const closedList = getLatestClosedTenders(RAM_FRONT_LIMIT);
+            for (const t of closedList) {
+                const st = normalizeState(t.state || t.source_state || t.location || t.org_chain || '');
+                if (st) addCount(stateCounts, st, 1);
+                addCount(orgCounts, classifyOrg(t), 1);
+            }
+        } else {
+            // Awarded mode: combine real harvested cursor totals + RAM tail sample for complete coverage!
+            const cursorPath = path.join(DATA_DIR, 'crawler_cursor_gem_state.json');
+            try {
+                if (fs.existsSync(cursorPath)) {
+                    const cur = JSON.parse(fs.readFileSync(cursorPath, 'utf8'));
+                    for (const [name, info] of Object.entries(cur.targets || {})) {
+                        const cnt = Number(info?.total_harvested) || 0;
+                        if (cnt <= 0) continue;
+                        const st = normalizeState(name);
+                        if (st) {
+                            addCount(stateCounts, st, cnt);
+                        } else if (!/all-india/i.test(name)) {
+                            const mapped = classifyOrg({ ministry: name });
+                            const label = mapped !== 'Other Govt Departments' ? mapped : sanitizeOrgLabel(name);
+                            if (label) addCount(orgCounts, label, cnt);
+                        }
+                    }
+                }
+            } catch (e) {}
+            const awardedTail = getLatestAwardedTenders(RAM_FRONT_LIMIT);
+            for (const t of awardedTail) {
+                const st = normalizeState(t.source_state || t.state || t.buyer_address || '');
+                if (st && !stateCounts[st]) addCount(stateCounts, st, 1);
+                const org = classifyOrg(t);
+                if (org !== 'Other Govt Departments' && !orgCounts[org]) addCount(orgCounts, org, 1);
+            }
+        }
+
+        const states = Object.entries(stateCounts)
+            .map(([name, count]) => ({ name, value: name.replace(/\s+/g, '_'), count }))
+            .sort((a, b) => b.count - a.count);
+
+        const orgSearchMap = {
+            'Indian Railways': 'railway',
+            'Ministry of Defence': 'defence',
+            'Ministry of Health & AIIMS': 'health',
+            'Ministry of Education & IIT/NIT': 'education',
+            'Petroleum, Oil & Gas PSUs': 'petroleum',
+            'Power, Coal & Heavy Industry': 'power',
+            'Roads, Highways & Public Works (PWD/CPWD)': 'road',
+            'Space & Atomic Energy (ISRO/BARC/NPCIL)': 'space',
+            'Water Resources, Jal Shakti & Irrigation': 'water',
+            'Urban Development & Municipal Bodies': 'municipal',
+            'Airports, Aviation & Ports': 'airport',
+            'Telecom, Electronics & IT': 'telecom',
+            'Police & Home Affairs': 'police',
+            'Agriculture, Food & Forestry': 'agriculture',
+            'Finance, Banking & Revenue': 'bank'
+        };
+
+        const organisations = Object.entries(orgCounts)
+            .filter(([name]) => name !== 'Other Govt Departments')
+            .map(([name, count]) => ({
+                name,
+                value: orgSearchMap[name] || name.split(/[\s(&/]+/)[0].toLowerCase(),
+                count
+            }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 35);
+
+        const m = computeVerifiedMetrics();
+        const totalForMode = mode === 'awarded' ? m.awardedTotal : (mode === 'closed' ? m.closedTotal : m.totalActive);
+        const data = { mode, total: totalForMode, states, organisations, updated_at: new Date().toISOString() };
+        this._facetsCache[mode] = { ts: now, data };
+        return data;
     },
 
     generateCSV(params = {}) {
