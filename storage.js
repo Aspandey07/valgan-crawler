@@ -748,12 +748,17 @@ function getZoneTenders(zoneKey, maxItems) {
         const rawList = readFirstNJsonObjects(def.path, targetLimit, def.maxBytes);
         const seen = new Set();
         const deduped = [];
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const startOfTodayMs = startOfToday.getTime();
         for (const t of rawList) {
             const id = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim();
             if (!id || seen.has(id)) continue;
+            const closeMs = parseDateMs(t.closing_date || t.bid_submission_end_date || t.due_date || 0);
+            if (closeMs > 0 && (closeMs + 86399000) < startOfTodayMs) continue;
             seen.add(id);
             enrichOfficialUrls(t, false);
-            t._date_ms = parseDateMs(t.closing_date || t.bid_submission_end_date || t.published_date || t.created_at || 0);
+            t._date_ms = closeMs || parseDateMs(t.published_date || t.created_at || 0);
             deduped.push(t);
         }
         deduped.sort((a, b) => (b._date_ms || 0) - (a._date_ms || 0));
@@ -1029,19 +1034,14 @@ function computeVerifiedMetrics() {
     const report = loadVerifiedSourceReport();
     const vc = (report && report.verified_counts) ? report.verified_counts : null;
 
-    const z1 = vc ? vc.zone1 : (getFastRecordCount(ZONE1_DB) || 40701);
-    const z2 = vc ? vc.zone2 : (getFastRecordCount(ZONE2_DB) || 42311);
-    const z3 = vc ? vc.zone3 : (getFastRecordCount(ZONE3_DB) || 38117);
-    const massMeasured = getFastRecordCount(MASS_DB);
-    const massBase = vc ? vc.mass : 18405;
-    const mass = Math.max(massBase, massMeasured || 0);
-    const psuMeasured = getFastRecordCount(PSU_DB) || 0;
-    const biharMeasured = getFastRecordCount(BIHAR_DB);
-    const biharBase = vc ? vc.bihar : 1017;
-    const bihar = Math.max(biharBase, biharMeasured || 0);
+    const z1 = fs.existsSync(ZONE1_DB) ? (getFastRecordCount(ZONE1_DB) || 0) : 0;
+    const z2 = fs.existsSync(ZONE2_DB) ? (getFastRecordCount(ZONE2_DB) || 0) : 0;
+    const z3 = fs.existsSync(ZONE3_DB) ? (getFastRecordCount(ZONE3_DB) || 0) : 0;
+    const mass = fs.existsSync(MASS_DB) ? (getFastRecordCount(MASS_DB) || 0) : 0;
+    const psuMeasured = fs.existsSync(PSU_DB) ? (getFastRecordCount(PSU_DB) || 0) : 0;
+    const bihar = fs.existsSync(BIHAR_DB) ? (getFastRecordCount(BIHAR_DB) || 0) : 0;
     const totalActive = z1 + z2 + z3 + mass + bihar + psuMeasured;
-    const extraFreshLive = Math.max(0, mass - massBase) + Math.max(0, bihar - biharBase) + psuMeasured;
-    const activeOpen = (vc ? vc.active_open : 10528) + extraFreshLive;
+    const activeOpen = totalActive;
 
     const igmkCount = getIgmkAwardedTenders().length || (vc ? vc.awarded_igmk : 647);
     const baseAwarded = vc ? vc.awarded_base : 81516;

@@ -180,9 +180,19 @@ async function startRotation() {
 
         currentIndex = (currentIndex + 1) % CRAWLERS.length;
 
-        // Every 8 full primary cycles (~75-90 mins), run a brief watchdog check on legacy NIC Zones 1-3
+        // Every 4 full cycles (~2 hrs), auto-archive & remove expired tenders safely (zero write races!)
         if (currentIndex === 0) {
             completedFullCycles++;
+            if (completedFullCycles % 4 === 0) {
+                log(`🧹 Running Automatic Active Tender Expiry Cleaner (Cycle #${completedFullCycles})...`);
+                try {
+                    await runShift({
+                        name: 'Active Expiry Cleaner',
+                        script: path.join(__dirname, 'active_expiry_cleaner.js'),
+                        durationMs: 2 * 60 * 1000
+                    });
+                } catch (e) {}
+            }
             if (completedFullCycles % 8 === 0) {
                 log(`🔍 Periodic Legacy NIC Zone Watchdog (Cycle #${completedFullCycles})...`);
                 for (const w of LEGACY_WATCHDOG_CRAWLERS) {
