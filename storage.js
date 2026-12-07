@@ -90,7 +90,19 @@ function enrichOfficialUrls(t, isAwarded = false) {
                 if (ov.bidders && ov.bidders.length > 0 && (!t.bidders || t.bidders.length === 0)) t.bidders = ov.bidders;
                 if (ov.ministry && (!t.ministry || t.ministry === 'Government of India')) t.ministry = ov.ministry;
                 if (ov.department && !t.department) t.department = ov.department;
+                if (ov.organization && !t.organization) t.organization = ov.organization;
+                if (ov.office && !t.office) t.office = ov.office;
+                if (ov.buyer_name && !t.buyer_name) t.buyer_name = ov.buyer_name;
                 if (ov.buyer_address && !t.buyer_address) t.buyer_address = ov.buyer_address;
+                if (ov.buyer_email && !t.buyer_email) t.buyer_email = ov.buyer_email;
+                if (ov.buyer_phone && !t.buyer_phone) t.buyer_phone = ov.buyer_phone;
+                if (ov.offered_item && !t.offered_item) t.offered_item = ov.offered_item;
+                if (ov.bid_start_date && !t.bid_start_date) t.bid_start_date = ov.bid_start_date;
+                if (ov.bid_end_date && !t.bid_end_date) t.bid_end_date = ov.bid_end_date;
+                if (ov.bid_opening_date && !t.bid_opening_date) t.bid_opening_date = ov.bid_opening_date;
+                if (ov.contract_duration && !t.contract_duration) t.contract_duration = ov.contract_duration;
+                if (ov.bid_validity && !t.bid_validity) t.bid_validity = ov.bid_validity;
+                if (ov.total_participants && !t.total_participants) t.total_participants = ov.total_participants;
                 if (ov.rank) t.rank = ov.rank;
             }
         }

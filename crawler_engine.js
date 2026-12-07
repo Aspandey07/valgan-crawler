@@ -169,99 +169,177 @@ class AwardedTendersCrawler extends EventEmitter {
         return result;
     }
 
-    // Helper: parse GeM Bid Result HTML cleanly
+    // Helper: parse 100% of available GeM Bid Result HTML fields (Bid Details + Tech Eval + Financial Eval)
     parseBidResultHtml(html) {
         const $ = cheerio.load(html);
 
         let winnerName = 'Not Available';
         let awardedValue = 0;
         let rank = 'L1';
+        let offeredItem = '';
         let buyerName = '';
         let buyerAddress = '';
+        let buyerEmail = '';
+        let buyerPhone = '';
         let ministry = '';
         let department = '';
         let organization = '';
         let office = '';
-        const allBidders = [];
+        let bidStatus = '';
+        let bidValidity = '';
+        let bidStartDate = '';
+        let bidEndDate = '';
+        let bidOpeningDate = '';
+        let contractDuration = '';
+        let quantity = '';
 
-        $('.col-block').each((i, el) => {
-            const text = $(el).text();
-            if (text.includes('Ministry:')) ministry = $(el).find('span').last().text().trim() || ministry;
-            if (text.includes('Department:')) department = $(el).find('span').last().text().trim() || department;
-            if (text.includes('Organisation:')) organization = $(el).find('span').last().text().trim() || organization;
-            if (text.includes('Office:')) office = $(el).find('span').last().text().trim() || office;
-            if (text.includes('Address:')) buyerAddress = $(el).find('p:contains("Address:") span').text().trim() || buyerAddress;
-            if (text.includes('Name:')) buyerName = $(el).find('p:contains("Name:") span').text().trim() || buyerName;
+        // 1. Extract 100% of Panel 1 (Bid Details & Buyer Details) key-value pairs
+        $('.col-block p').each((_, el) => {
+            const raw = $(el).text().replace(/\s+/g, ' ').trim();
+            if (!raw || !raw.includes(':')) return;
+            const spanVal = $(el).find('span').last().text().replace(/\s+/g, ' ').trim();
+            const colonIdx = raw.indexOf(':');
+            const label = raw.slice(0, colonIdx).trim().toLowerCase();
+            const val = spanVal || raw.slice(colonIdx + 1).trim();
+            if (!val) return;
+
+            if (label === 'ministry') ministry = val;
+            else if (label === 'department') department = val;
+            else if (label === 'organisation' || label === 'organization') organization = val;
+            else if (label === 'office') office = val;
+            else if (label === 'address') buyerAddress = val;
+            else if (label === 'name') buyerName = val;
+            else if (label === 'bid status') bidStatus = val;
+            else if (label.startsWith('bid validity')) bidValidity = val;
+            else if (label.startsWith('bid start date')) bidStartDate = val;
+            else if (label.startsWith('bid end date')) bidEndDate = val;
+            else if (label.startsWith('bid opening date')) bidOpeningDate = val;
+            else if (label.startsWith('contract duration')) contractDuration = val;
+            else if (label === 'quantity') quantity = val;
         });
 
-        const finTable = $('#collapseThree table, table:has(th:contains("Total Price")), table:has(th:contains("Price")), table:has(th:contains("L1"))').first();
-        if (finTable.length) {
+        // Extract buyer email & phone cleanly if present in buyerAddress
+        if (buyerAddress) {
+            const emailM = buyerAddress.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+            if (emailM) buyerEmail = emailM[0];
+            const phoneM = buyerAddress.match(/(?:\+91[\s-]?)?(?:0\d{2,4}[\s-]?\d{6,8}|[6-9]\d{9})/);
+            if (phoneM) buyerPhone = phoneM[0];
+        }
+
+        // 2. Extract Panel 2 (Technical Evaluation — ALL participating sellers, MSE/MII status, Qualified/Disqualified)
+        const technicalBidders = [];
+        const techBySeller = new Map();
+        const techTable = $('#collapseTwo table').first();
+        const hasTechnicalEvaluation = techTable.length > 0;
+        if (hasTechnicalEvaluation) {
+            techTable.find('tbody tr').each((_, tr) => {
+                const tds = $(tr).find('td');
+                if (tds.length < 4) return;
+                const seller = $(tds[1]).text().replace(/\s+/g, ' ').trim();
+                const participatedOn = $(tds[2]).text().replace(/\s+/g, ' ').trim();
+                const mseMiiStatus = tds.length >= 5 ? $(tds[3]).text().replace(/\s+/g, ' ').trim() : '';
+                const techStatus = (tds.length >= 5 ? $(tds[4]) : $(tds[3])).text().replace(/\s+/g, ' ').trim();
+                if (!seller || seller.length < 2) return;
+                const entry = {
+                    name: seller,
+                    participated_on: participatedOn,
+                    mse_mii_status: mseMiiStatus || 'N/A',
+                    tech_status: techStatus || 'Evaluated'
+                };
+                technicalBidders.push(entry);
+                techBySeller.set(seller.toUpperCase(), entry);
+            });
+        }
+
+        // 3. Extract Panel 3 (Financial Evaluation — ALL L1/L2/L3 sellers, Offered Item, Total Price, Rank)
+        const allBidders = [];
+        const finSeen = new Set();
+        const finTable = $('#collapseThree table, table:has(th:contains("Total Price")), table:has(th:contains("Rank"))').first();
+        const hasFinancialEvaluation = finTable.length > 0;
+        if (hasFinancialEvaluation) {
             finTable.find('tbody tr').each((i, tr) => {
                 const tds = $(tr).find('td');
-                if (tds.length >= 3) {
-                    const sellerText = $(tds[1]).find('span').first().text().trim() || $(tds[1]).text().trim();
-                    const offeredItem = tds.length >= 4 ? $(tds[2]).text().trim() : 'Awarded Scope';
-                    const priceTd = tds.length >= 4 ? $(tds[3]) : $(tds[2]);
-                    const priceText = priceTd.find('.bid_price').text().trim() || priceTd.text().trim();
-                    const cleanPrice = parseFloat(priceText.replace(/[^0-9.]/g, '')) || 0;
-                    const rankTd = tds.length >= 5 ? $(tds[4]).text().trim() : '';
-                    const bidderRank = rankTd || (i === 0 ? 'L1' : `L${i + 1}`);
+                if (tds.length < 3) return;
+                const sellerText = ($(tds[1]).find('span').first().text().trim() || $(tds[1]).text()).replace(/\s+/g, ' ').trim();
+                const itemDesc = tds.length >= 4 ? $(tds[2]).text().replace(/\s+/g, ' ').trim() : 'Awarded Scope';
+                const priceTd = tds.length >= 4 ? $(tds[3]) : $(tds[2]);
+                const priceText = (priceTd.find('.bid_price').text().trim() || priceTd.text()).replace(/\s+/g, ' ').trim();
+                const cleanPrice = parseFloat(priceText.replace(/[^0-9.]/g, '')) || 0;
+                const rankTd = tds.length >= 5 ? $(tds[4]).text().replace(/\s+/g, ' ').trim() : '';
+                const bidderRank = rankTd || (i === 0 ? 'L1' : `L${i + 1}`);
 
-                    if (sellerText && sellerText.length > 2) {
-                        allBidders.push({
-                            rank: bidderRank,
-                            name: sellerText,
-                            offered_item: offeredItem,
-                            price: cleanPrice,
-                            price_formatted: cleanPrice > 0 ? this.formatINR(cleanPrice) : 'Evaluated Responsive'
-                        });
+                if (sellerText && sellerText.length > 2) {
+                    const techMeta = techBySeller.get(sellerText.toUpperCase()) || {};
+                    finSeen.add(sellerText.toUpperCase());
+                    allBidders.push({
+                        rank: bidderRank,
+                        name: sellerText,
+                        offered_item: itemDesc,
+                        price: cleanPrice,
+                        price_formatted: cleanPrice > 0 ? this.formatINR(cleanPrice) : 'Evaluated Responsive',
+                        mse_mii_status: techMeta.mse_mii_status || 'N/A',
+                        participated_on: techMeta.participated_on || '',
+                        tech_status: techMeta.tech_status || 'Qualified'
+                    });
 
-                        if (i === 0 || bidderRank.toUpperCase() === 'L1') {
-                            winnerName = sellerText;
-                            awardedValue = cleanPrice;
-                            rank = bidderRank;
-                        }
+                    if (i === 0 || bidderRank.toUpperCase() === 'L1') {
+                        winnerName = sellerText;
+                        awardedValue = cleanPrice;
+                        rank = bidderRank;
+                        offeredItem = itemDesc;
                     }
                 }
             });
         }
 
-        if (allBidders.length === 0 || winnerName === 'Not Available') {
-            const altTables = $('#collapseTwo table, #collapseFour table, table:has(th:contains("Seller Name")), table:has(th:contains("Bidder"))');
-            altTables.each((tIdx, tbl) => {
-                if (allBidders.length > 0) return;
-                $(tbl).find('tbody tr').each((i, tr) => {
-                    const tds = $(tr).find('td');
-                    if (tds.length >= 2) {
-                        const seller = $(tds[0]).text().trim() || $(tds[1]).text().trim();
-                        if (seller && seller.length > 3 && !seller.toLowerCase().includes('participat') && !seller.toLowerCase().includes('status')) {
-                            allBidders.push({
-                                rank: i === 0 ? 'L1' : `L${i + 1}`,
-                                name: seller,
-                                offered_item: 'Evaluated Bidder',
-                                price: 0,
-                                price_formatted: 'Evaluated Responsive'
-                            });
-                            if (i === 0 && winnerName === 'Not Available') {
-                                winnerName = seller;
-                            }
-                        }
-                    }
+        // Append any remaining Technical-Evaluation bidders (e.g. Disqualified or Technical-only bids)
+        for (const tb of technicalBidders) {
+            if (!finSeen.has(tb.name.toUpperCase())) {
+                allBidders.push({
+                    rank: /disqualif/i.test(tb.tech_status) ? 'Disqualified' : 'Evaluated',
+                    name: tb.name,
+                    offered_item: 'Technical Evaluation',
+                    price: 0,
+                    price_formatted: tb.tech_status,
+                    mse_mii_status: tb.mse_mii_status,
+                    participated_on: tb.participated_on,
+                    tech_status: tb.tech_status
                 });
-            });
+                if (winnerName === 'Not Available' && /qualif/i.test(tb.tech_status) && !/disqualif/i.test(tb.tech_status)) {
+                    winnerName = tb.name;
+                }
+            }
         }
+
+        const qualifiedCount = technicalBidders.filter(b => /qualif/i.test(b.tech_status) && !/disqualif/i.test(b.tech_status)).length;
+        const disqualifiedCount = technicalBidders.filter(b => /disqualif/i.test(b.tech_status)).length;
 
         return {
             winnerName,
             awardedValue,
             awardedValueFormatted: awardedValue > 0 ? this.formatINR(awardedValue) : 'Evaluated Responsive',
             rank,
+            offeredItem,
             buyerName,
             buyerAddress,
+            buyerEmail,
+            buyerPhone,
             ministry,
             department,
             organization,
             office,
+            bidStatus,
+            bidValidity,
+            bidStartDate,
+            bidEndDate,
+            bidOpeningDate,
+            contractDuration,
+            quantity,
+            hasTechnicalEvaluation,
+            hasFinancialEvaluation,
+            totalParticipants: Math.max(technicalBidders.length, allBidders.length),
+            qualifiedCount,
+            disqualifiedCount,
             allBidders
         };
     }
