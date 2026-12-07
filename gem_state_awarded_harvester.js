@@ -17,11 +17,12 @@ const storage = require('./storage');
 const fs = require('fs');
 const path = require('path');
 
-const CONCURRENCY = 1; // Strictly sequential (1 request at a time — zero parallel bursts, polite server load!)
-const MAX_TARGET_MS = 2.5 * 60 * 1000; // 2.5 minutes max per target per pass
-const MAX_PAGES_PER_PASS = 4; // Up to 40 tenders per target before rotating politely
+const CONCURRENCY = 2; // Balanced polite 2x concurrency (zero bursts, smooth throughput!)
+const MAX_TARGET_MS = 3 * 60 * 1000; // 3 minutes max per target per pass
+const MAX_PAGES_PER_PASS = 6; // Up to 60 tenders per target before rotating politely
 const jitterSleep = (minMs, maxMs) => new Promise(r => setTimeout(r, minMs + Math.floor(Math.random() * (maxMs - minMs))));
-let consecutiveNetworkErrors = 0;
+let consecutiveRateLimits = 0;
+let consecutiveTransientErrors = 0;
 
 const TARGETS = [
     // --- 0. All-India Real-Time Chronological Stream (All 60+ Ministries) ---
@@ -272,11 +273,14 @@ async function harvest() {
             cursor.targets[target.name] = { last_page: 1, total_harvested: 0 };
         }
         const targetCursor = cursor.targets[target.name];
-        let page = targetCursor.last_page || 1;
+        let deepPage = targetCursor.last_page || 1;
+        // If deep cursor is past page 15, check Page 1 first to capture TODAY'S brand-new awarded contracts!
+        let checkFrontPageFirst = deepPage > 15;
+        let page = checkFrontPageFirst ? 1 : deepPage;
 
         console.log(`\n--------------------------------------------------------------------`);
         console.log(`🎯 [${tIdx + 1}/${TARGETS.length}] Harvesting: ${target.name} (Query: "${target.query}")`);
-        console.log(`   Type: ${target.type.toUpperCase()} | Starting at Page: ${page} | Previous Total: ${targetCursor.total_harvested || 0}`);
+        console.log(`   Type: ${target.type.toUpperCase()} | Starting at Page: ${page}${checkFrontPageFirst ? ` (then deep Page ${deepPage})` : ''} | Previous Total: ${targetCursor.total_harvested || 0}`);
         console.log(`--------------------------------------------------------------------`);
 
         let targetAdded = 0;
@@ -320,11 +324,18 @@ async function harvest() {
                 });
 
                 if (freshDocs.length === 0) {
+                    if (checkFrontPageFirst) {
+                        console.log(`Front Page 1 already synced. Jumping directly to deep Page ${deepPage}...`);
+                        checkFrontPageFirst = false;
+                        page = deepPage;
+                        await jitterSleep(900, 1400);
+                        continue;
+                    }
                     consecutiveDuplicatePages++;
                     console.log(`All ${docs.length} bids already in DB (Duplicate streak: ${consecutiveDuplicatePages}).`);
                     
-                    // If 5 consecutive pages are duplicates and we are past page 10, advance smoothly
-                    if (consecutiveDuplicatePages >= 5) {
+                    // Skip faster after 3 consecutive all-duplicate pages so we never stall on overlapping segments
+                    if (consecutiveDuplicatePages >= 3) {
                         console.log(`⚡ [${target.name}] Streak of duplicates reached. Moving to next target.`);
                         targetCursor.last_page = page + 1;
                         saveCursor(cursor);
@@ -333,7 +344,7 @@ async function harvest() {
                     page++;
                     targetCursor.last_page = page;
                     saveCursor(cursor);
-                    await new Promise(r => setTimeout(r, 200));
+                    await jitterSleep(800, 1300);
                     continue;
                 }
 
@@ -400,17 +411,27 @@ async function harvest() {
                         }
                     }
 
-                    await jitterSleep(1400, 2600);
+                    await jitterSleep(900, 1500);
                 }
 
-                consecutiveNetworkErrors = 0;
+                consecutiveRateLimits = 0;
+                consecutiveTransientErrors = 0;
 
                 if (batchToSave.length > 0) {
                     const writtenCount = saveHarvestedBatch(batchToSave);
                     console.log(`Saved batch of ${writtenCount}/${batchToSave.length} fresh tenders to stream storage (Target total: ${targetAdded}).`);
                     targetCursor.total_harvested = (targetCursor.total_harvested || 0) + writtenCount;
-                    targetCursor.last_page = page + 1;
+                    if (!checkFrontPageFirst) {
+                        targetCursor.last_page = page + 1;
+                    }
                     saveCursor(cursor);
+                }
+
+                if (checkFrontPageFirst) {
+                    checkFrontPageFirst = false;
+                    page = deepPage;
+                    await jitterSleep(1400, 2200);
+                    continue;
                 }
 
                 // Check if page reaches end of available records
@@ -425,19 +446,44 @@ async function harvest() {
                 targetCursor.last_page = page;
                 saveCursor(cursor);
             } catch (err) {
-                console.error(`\nError on ${target.name} page ${page}:`, err.message);
+                const errMsg = String(err.message || '');
+                console.error(`\nError on ${target.name} page ${page}:`, errMsg);
                 saveCursor(cursor);
-                consecutiveNetworkErrors++;
-                if (/403|429|503|blocked|denied/i.test(String(err.message || '')) || consecutiveNetworkErrors >= 3) {
-                    const backoffMin = Math.min(60, 15 * Math.pow(2, Math.max(0, consecutiveNetworkErrors - 1)));
-                    console.warn(`🛡️ [Polite Backoff] Pausing GeM Awarded crawler for ${backoffMin} mins (errors: ${consecutiveNetworkErrors})...`);
+
+                // 1. GeM HTTP 404 means empty/end of query results — reset target page to 1 & move on cleanly!
+                if (/\b404\b/.test(errMsg)) {
+                    if (!checkFrontPageFirst) {
+                        targetCursor.last_page = 1;
+                        saveCursor(cursor);
+                    }
+                    break;
+                }
+
+                // 2. Real WAF/Rate-Limit (403/429/503) -> Strict protective exponential cooldown (15m -> 30m -> 60m)
+                if (/403|429|503|blocked|denied/i.test(errMsg)) {
+                    consecutiveRateLimits++;
+                    const backoffMin = Math.min(60, 15 * Math.pow(2, Math.max(0, consecutiveRateLimits - 1)));
+                    console.warn(`🛡️ [WAF Rate-Limit Cooldown] Pausing GeM Awarded crawler for ${backoffMin} mins (status hits: ${consecutiveRateLimits})...`);
                     await new Promise(r => setTimeout(r, backoffMin * 60 * 1000));
                     await crawler.initSession().catch(() => {});
+                    break;
                 }
+
+                // 3. Ordinary transient GeM session drop (Failed to fetch / HTTP 500 / Target closed):
+                //    NEVER sleep 60 mins! Calm 8-12s pause + clean session refresh (90s cooloff only after 4 in a row)
+                consecutiveTransientErrors++;
+                if (consecutiveTransientErrors >= 4) {
+                    console.warn(`⏳ [Transient Cooloff] 4 consecutive network hiccups. Resting 90s then refreshing clean session...`);
+                    consecutiveTransientErrors = 0;
+                    await new Promise(r => setTimeout(r, 90 * 1000));
+                } else {
+                    await jitterSleep(7000, 11000);
+                }
+                await crawler.initSession().catch(() => {});
                 break;
             }
 
-            await jitterSleep(2200, 3800);
+            await jitterSleep(1400, 2200);
         }
 
         console.log(`✅ [${target.name}] Pass complete. Added ${targetAdded} fresh awarded tenders (Current page cursor: ${targetCursor.last_page}).`);
@@ -446,8 +492,8 @@ async function harvest() {
         cursor.total_harvested = (cursor.total_harvested || 0) + targetAdded;
         saveCursor(cursor);
 
-        // Polite pause between organization segments (6-10 seconds)
-        await jitterSleep(6000, 10000);
+        // Polite pause between organization segments (3-5 seconds)
+        await jitterSleep(3000, 5000);
     }
 
     console.log(`\n🎉 Full cycle of all ${TARGETS.length} organizations & states finished! Total added in this run: ${grandTotalAdded}. Starting next cycle...\n`);
