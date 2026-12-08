@@ -758,11 +758,433 @@ async function analyzeChatUpload({ fileName, mimeType, base64Data, message = '',
     });
 }
 
+// =========================================================================
+// TENDER-SCOPED AI INTELLIGENCE (Dedicated AI Section inside Tender Details)
+// =========================================================================
+function sanitizeAiBrandText(str) {
+    return String(str || '')
+        .replace(/\b(GePNIC|CPPP|GeM|Nextenders|SPMCIL|IGM|HARTRON|HUDCO|eprocure\.gov\.in|etenders\.gov\.in)\b/gi, 'Authorized Govt Portal')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function parseNumericINR(v) {
+    if (v === undefined || v === null) return 0;
+    const n = parseFloat(String(v).replace(/[^0-9.]/g, ''));
+    return isNaN(n) ? 0 : n;
+}
+
+function formatShortINR(n) {
+    if (!n || n <= 0) return 'Refer Official NIT / Document';
+    if (n >= 10000000) return `₹ ${(n / 10000000).toFixed(2)} Cr (₹ ${Math.round(n).toLocaleString('en-IN')})`;
+    if (n >= 100000) return `₹ ${(n / 100000).toFixed(2)} Lakh (₹ ${Math.round(n).toLocaleString('en-IN')})`;
+    return `₹ ${Math.round(n).toLocaleString('en-IN')}`;
+}
+
+function detectTenderDomain(text) {
+    const s = String(text || '').toLowerCase();
+    if (/hospital|medical|surgical|pharma|medicine|diagnostic|lab|mri|ct scan|icu|aiims|health|dental/.test(s)) {
+        return {
+            sector: 'Medical, Healthcare & Diagnostics',
+            docs: ['Valid Drug / Medical Device License (CDSCO / ISO 13485)', 'OEM Authorization Letter (MAF) & Warranty Commitment', 'Past Supply Orders to Govt Hospitals / AIIMS', 'PAN, GST Registration & 3-Year Audited Balance Sheets', 'Non-Blacklisting & Bid Securing Declaration']
+        };
+    }
+    if (/road|highway|bridge|culvert|building|civil|construction|bitumen|rcc|pcc|asphalt|pwd|cpwd|earthwork|boundary wall|repair|renovation/.test(s)) {
+        return {
+            sector: 'Civil Infrastructure, Roads & Works',
+            docs: ['Valid Contractor Enlistment / Class Registration (PWD/CPWD/MES)', 'Similar Completed Works Experience (1×80%, 2×50%, or 3×40% of PAC)', 'Average Annual Turnover Certificate (CA Certified with UDIN)', 'Plant & Machinery Ownership / Lease Undertaking + Technical Staff List', 'PAN, GST, EPFO, ESIC & Bank Solvency Certificate']
+        };
+    }
+    if (/solar|electrical|transformer|cable|substation|led|street light|dg set|generator|hvac|air condition|lift|elevator|ups/.test(s)) {
+        return {
+            sector: 'Electrical, Power & HVAC Systems',
+            docs: ['Valid Government Electrical Contractor License', 'OEM Authorization / BIS / ISI Type Test Certificates', 'Similar Installation & Commissioning Experience Certificates', 'PAN, GST, EPFO, ESIC & Annual Turnover Proof', 'Warranty, AMC & Local Service Support Undertaking']
+        };
+    }
+    if (/water|pipe|hdpe|di pipe|pump|borewell|jal jeevan|sewerage|stp|wtp|drainage|irrigation|canal|phed/.test(s)) {
+        return {
+            sector: 'Water Supply, Jal Shakti & Pipelines',
+            docs: ['Similar Pipeline / WTP / Pumping Project Completion Certificates', 'ISI / BIS Pipe & Pump OEM Authorization', 'Hydraulic Testing & Site Supervision Engineer Credentials', 'CA-Certified Turnover, Solvency, PAN, GST, EPFO & ESIC', 'Tender Acceptance Letter & Non-Debarment Affidavit']
+        };
+    }
+    if (/software|computer|laptop|server|printer|cctv|network|it |cloud|scanner|biometric|fiber|telecom|amc/.test(s)) {
+        return {
+            sector: 'IT, Electronics, Surveillance & Telecom',
+            docs: ['OEM Authorization Form (MAF) with Escalation Matrix', 'ISO 9001 / ISO 27001 / STQC / BIS Compliance (as applicable)', 'Past Govt Supply / AMC Completion Certificates', 'Udyam MSME / DPIIT Startup Certificate (for EMD & turnover relaxation)', 'PAN, GST & Local Support Center Undertaking']
+        };
+    }
+    if (/manpower|security|housekeeping|cleaning|sanitation|catering|outsourc|vehicle|taxi|hiring|transport|logistics/.test(s)) {
+        return {
+            sector: 'Manpower, Facility Management & Services',
+            docs: ['PSARA License (for Security) / Labour License (CLRA)', 'Active EPFO & ESIC Registration with Recent Challans', 'Similar Govt Service Contract Experience & Performance Certificates', 'Minimum Wages Compliance Affidavit on Stamp Paper', 'PAN, GST, ITR (3 Years) & Udyam Registration']
+        };
+    }
+    return {
+        sector: 'Government Supply, Goods & Procurement',
+        docs: ['PAN, GST Registration & Certificate of Incorporation / Firm Deed', 'Udyam MSME / Make-in-India (MII) Local Content Declaration', 'OEM Authorization (if supplying branded equipment/goods)', 'Past Government Supply Orders / Satisfactory Performance Proof', 'Signed Tender Acceptance & Non-Blacklisting Undertaking']
+    };
+}
+
+function computeDaysUntil(dateStr) {
+    if (!dateStr || dateStr === '-') return null;
+    try {
+        const cleaned = String(dateStr)
+            .replace(/(\d{1,2})-([A-Za-z]{3})-(\d{4})/, '$2 $1, $3')
+            .replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/, '$3-$2-$1');
+        const dt = new Date(cleaned);
+        if (isNaN(dt.getTime())) return null;
+        return Math.ceil((dt.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
+    } catch {
+        return null;
+    }
+}
+
+function extractTenderProfile(t = {}, mode = 'live') {
+    const isOrg = Boolean(t.id && String(t.id).startsWith('ORG-')) || mode === 'organisations';
+    const isAwarded = !isOrg && (mode === 'awarded' || Boolean(t.contractor_name || t.awarded_person_name || parseNumericINR(t.awarded_value) > 0 || parseNumericINR(t.contract_value_numeric) > 0));
+    const isClosed = !isOrg && !isAwarded && (mode === 'closed' || Boolean(t._is_closed || String(t.tender_status || '').toUpperCase() === 'CLOSED'));
+
+    const tenderId = t.tender_id || t.gov_tender_id || t.tender_no || t.tender_ref || t.id || 'TENDER';
+    const title = sanitizeAiBrandText(t.work_title || t.title || t.item_nature || t.name || 'Government Procurement Notice');
+    const org = sanitizeAiBrandText(t.org_chain || t.organization || t.unit_name || t.ministry || t.department || t.parent_dept || 'Government Authority');
+    const state = String(t.source_state || t.state || t.state_ut || 'India').replace(/_/g, ' ').trim();
+    const location = sanitizeAiBrandText(t.location || t.buyer_address || t.nodal_office_address || state);
+    const category = sanitizeAiBrandText(t.product_category || t.tender_category || t.category || 'General Procurement');
+    const estVal = parseNumericINR(t.estimate_value);
+    const awardVal = parseNumericINR(t.awarded_value) || parseNumericINR(t.contract_value_numeric) || parseNumericINR(t.contract_value);
+    const emdVal = parseNumericINR(t.emd_amount);
+    const feeVal = parseNumericINR(t.tender_fee);
+    const closingDate = t.closing_date || t.bid_end_date || t.last_date || '-';
+    const awardDate = t.award_date || t.contract_date || '-';
+    const publishedDate = t.published_date || t.nit_date || t.bid_start_date || '-';
+    const winner = sanitizeAiBrandText(t.contractor_name || t.awarded_person_name || '');
+    const bidders = Array.isArray(t.bidders) ? t.bidders : [];
+    const totalBids = Number(t.tenders_received || t.total_bids || bidders.length || 0);
+    const daysLeft = isAwarded || isOrg ? null : computeDaysUntil(closingDate);
+    const domain = detectTenderDomain(`${title} ${category} ${org}`);
+
+    return {
+        isOrg, isAwarded, isClosed, tenderId, title, org, state, location, category,
+        estVal, awardVal, emdVal, feeVal, closingDate, awardDate, publishedDate,
+        winner, bidders, totalBids, daysLeft, domain,
+        biddingType: t.bidding_type || t.tender_type || 'Open Tender',
+        noOfCovers: t.no_of_covers || 2,
+        emdExemptAllowed: t.emd_exemption_allowed || 'Check NIT (MSME Udyam usually eligible)',
+        quantity: t.quantity || t.total_quantity || '',
+        validityDays: t.bid_validity || t.validity_days || '',
+        raw: t
+    };
+}
+
+function findComparableAwarded(profile) {
+    if (!storage || profile.isOrg) return [];
+    try {
+        const stop = new Set(['supply', 'work', 'works', 'tender', 'procurement', 'service', 'services', 'for', 'and', 'the', 'of', 'in', 'to', 'with', 'at', 'under', 'various', 'items', 'item', 'india', 'govt', 'government', 'department', 'ministry', 'custom', 'bid', 'boq']);
+        const words = String(profile.title || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\s]/g, ' ')
+            .split(/\s+/)
+            .filter(w => w.length >= 4 && !stop.has(w));
+        const queryStr = words.slice(0, 2).join(' ');
+        if (!queryStr) return [];
+        const res = storage.query({ type: 'awarded', search: queryStr, page: 1, limit: 6 });
+        if (!res || !Array.isArray(res.items)) return [];
+        return res.items
+            .filter(x => {
+                const id = String(x.tender_id || x.tender_no || '');
+                const v = parseNumericINR(x.awarded_value) || parseNumericINR(x.contract_value_numeric);
+                return id !== String(profile.tenderId) && v > 0;
+            })
+            .slice(0, 3)
+            .map(x => ({
+                tender_id: x.tender_id || x.tender_no || 'AOC',
+                title: sanitizeAiBrandText(x.title || x.item_nature || 'Awarded Contract').slice(0, 80),
+                winner: sanitizeAiBrandText(x.contractor_name || x.awarded_person_name || 'Verified Contractor').slice(0, 48),
+                value_formatted: x.awarded_value_formatted || x.contract_value_formatted || formatShortINR(parseNumericINR(x.awarded_value) || parseNumericINR(x.contract_value_numeric)),
+                date: x.award_date || x.contract_date || '-'
+            }));
+    } catch {
+        return [];
+    }
+}
+
+function analyzeTenderDetails(tender = {}, mode = 'live') {
+    const p = extractTenderProfile(tender, mode);
+    const similarAwarded = findComparableAwarded(p);
+
+    if (p.isOrg) {
+        const activeCnt = Number(tender.active_tenders_count || 0);
+        const awardedCnt = Number(tender.awarded_contracts_count || 0);
+        return {
+            mode: 'organisations',
+            tender_id: p.tenderId,
+            sector: p.category,
+            urgency: { label: `${activeCnt} Live | ${awardedCnt} Awarded`, tone: 'indigo' },
+            summary: `${p.title} (${tender.gov_level || 'Govt'} authority in ${p.state}) is an active procuring organisation with ${activeCnt} open tenders and ${awardedCnt} historical awarded contracts indexed on TradeOS.`,
+            highlights: [
+                { label: 'Parent Department', value: sanitizeAiBrandText(tender.parent_dept || p.org) },
+                { label: 'Jurisdiction', value: p.state },
+                { label: 'Live Pipeline', value: tender.active_tenders_value_formatted || `${activeCnt} Active` },
+                { label: 'Awarded History', value: tender.awarded_total_value_formatted || `${awardedCnt} Contracts` }
+            ],
+            eligibility_checklist: p.domain.docs.slice(0, 4),
+            bid_strategy: [
+                'Review past awarded contracts of this authority to benchmark L1 winning discount percentages before pricing.',
+                'Verify vendor empanelment / contractor registration class required on this department’s official procurement portal.',
+                'Keep PAN, GST, EPFO, ESIC, and similar-work completion certificates ready for technical qualification.'
+            ],
+            similar_awarded: [],
+            suggested_questions: [
+                'Is organisation ke tenders me kaise participate karein?',
+                'Kaunse documents aur registration chahiye?',
+                'Top winning contractors aur bid strategy batao',
+                'EMD aur MSME exemption rules kya hain?'
+            ]
+        };
+    }
+
+    if (p.isAwarded) {
+        const pricedBidders = p.bidders.filter(b => parseNumericINR(b.price) > 0).sort((a, b) => parseNumericINR(a.price) - parseNumericINR(b.price));
+        let spreadNote = 'Use this awarded L1 price as a benchmark when quoting similar tenders in this department.';
+        if (pricedBidders.length >= 2) {
+            const l1p = parseNumericINR(pricedBidders[0].price);
+            const l2p = parseNumericINR(pricedBidders[1].price);
+            if (l1p > 0 && l2p > l1p) {
+                const diffPct = (((l2p - l1p) / l2p) * 100).toFixed(1);
+                spreadNote = `L1 won by ${diffPct}% below L2 (${formatShortINR(l1p)} vs ${formatShortINR(l2p)}), showing ${Number(diffPct) > 10 ? 'aggressive competitive pricing' : 'tight margin competition'}.`;
+            }
+        }
+        const statusTone = p.awardVal > 0 ? 'emerald' : 'amber';
+        const statusLabel = p.awardVal > 0 ? 'Awarded & Price Disclosed' : 'Awarded (Value Sealed / AOC)';
+
+        return {
+            mode: 'awarded',
+            tender_id: p.tenderId,
+            sector: p.domain.sector,
+            urgency: { label: statusLabel, tone: statusTone },
+            summary: `This ${p.domain.sector} contract under ${p.org} (${p.state}) was awarded${p.winner ? ` to ${p.winner}` : ''}${p.awardVal > 0 ? ` at ${formatShortINR(p.awardVal)}` : ' (financial quote sealed on official portal)'}${p.totalBids > 0 ? ` with ${p.totalBids} total bids evaluated` : ''}.`,
+            highlights: [
+                { label: 'L1 Winner', value: p.winner || 'Refer Official Award Notice' },
+                { label: 'Awarded Value', value: p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Sealed / Refer Official Result' },
+                { label: 'Competition', value: p.totalBids > 0 ? `${p.totalBids} Bids Evaluated` : 'Single / Undisclosed Count' },
+                { label: 'Award Date', value: p.awardDate !== '-' ? p.awardDate : 'On Record' }
+            ],
+            eligibility_checklist: p.domain.docs.slice(0, 4),
+            bid_strategy: [
+                spreadNote,
+                `Sector benchmark (${p.domain.sector}): Check OEM pricing & direct mill/distributor discounts to stay within 3%–7% of L1.`,
+                'Track repeat tenders from this same buyer department 60–90 days before contract completion.'
+            ],
+            similar_awarded: similarAwarded,
+            suggested_questions: [
+                'Is awarded tender ka full rate & L1 analysis batao',
+                'Agli baar is department ka tender kaise jeetein?',
+                'Is work ke liye BOQ & estimated cost breakdown do',
+                'Similar tenders ke liye kaunse documents chahiye?'
+            ]
+        };
+    }
+
+    // Live or Closed Tender Analysis
+    let urgency = { label: 'Live Open Bidding', tone: 'emerald' };
+    if (p.isClosed || (p.daysLeft !== null && p.daysLeft < 0)) {
+        urgency = { label: 'Closed / Past Deadline', tone: 'rose' };
+    } else if (p.daysLeft !== null && p.daysLeft <= 3) {
+        urgency = { label: `Urgent — Closes in ${Math.max(0, p.daysLeft)} day(s)`, tone: 'rose' };
+    } else if (p.daysLeft !== null && p.daysLeft <= 7) {
+        urgency = { label: `Closing Soon (${p.daysLeft} days left)`, tone: 'amber' };
+    } else if (p.daysLeft !== null) {
+        urgency = { label: `Open (${p.daysLeft} days remaining)`, tone: 'emerald' };
+    }
+
+    const emdDisplay = p.emdVal > 0
+        ? `${formatShortINR(p.emdVal)} (MSME Udyam waiver check)`
+        : (p.estVal > 0 ? `~2% est. (${formatShortINR(Math.round(p.estVal * 0.02))}) or Exempt` : 'Refer NIT / Often Exempt for MSEs');
+
+    const strategy = [];
+    if (p.isClosed) {
+        strategy.push('This tender has crossed its bid submission deadline. Use its scope, EMD & authority details as preparation for upcoming re-tenders.');
+    } else if (p.daysLeft !== null && p.daysLeft <= 4) {
+        strategy.push(`Short deadline (${Math.max(0, p.daysLeft)} days left): Download NIT & BOQ immediately and verify DSC + EMD readiness today.`);
+    } else {
+        strategy.push('Download complete NIT & BOQ early to check pre-qualification turnover, similar-work criteria, and pre-bid query dates.');
+    }
+    if (p.estVal > 0) {
+        strategy.push(`Estimated budget is ${formatShortINR(p.estVal)} — target a disciplined bid with 8%–12% margin buffer after checking local material/OEM quotes.`);
+    } else {
+        strategy.push('Estimated value is not publicly listed in summary — check the attached official NIT/BOQ document before pricing.');
+    }
+    strategy.push('Check MSME Udyam / DPIIT Startup EMD & prior-turnover relaxation clauses in the tender document to save working capital.');
+
+    return {
+        mode: p.isClosed ? 'closed' : 'live',
+        tender_id: p.tenderId,
+        sector: p.domain.sector,
+        urgency,
+        summary: `${p.isClosed ? 'Closed' : 'Active'} ${p.domain.sector} tender (${p.tenderId}) invited by ${p.org} in ${p.state}. ${p.estVal > 0 ? `Estimated value is ${formatShortINR(p.estVal)}` : 'Estimated value is per official NIT'}${p.closingDate !== '-' ? `, closing on ${p.closingDate}` : ''}.`,
+        highlights: [
+            { label: 'Estimated Value', value: p.estVal > 0 ? formatShortINR(p.estVal) : 'Refer Official NIT Doc' },
+            { label: 'EMD / Bid Security', value: emdDisplay },
+            { label: 'Tender Fee', value: p.feeVal > 0 ? formatShortINR(p.feeVal) : 'Free / Refer NIT' },
+            { label: 'Closing Date', value: p.closingDate !== '-' ? p.closingDate : 'Refer Official Notice' }
+        ],
+        eligibility_checklist: p.domain.docs,
+        bid_strategy: strategy,
+        similar_awarded: similarAwarded,
+        suggested_questions: p.isClosed
+            ? [
+                'Is closed tender ka summary simple Hinglish me samjhao',
+                'Is type ke next tender ke liye kya documents chahiye?',
+                'Is work ka approximate BOQ & cost estimate batao',
+                'Is category me pichle awarded L1 rates kya rahe hain?'
+            ]
+            : [
+                'Is tender ko simple Hinglish me samjhao',
+                'Bid karne ke liye kaunse documents & eligibility chahiye?',
+                'EMD, MSME chhoot aur tender fee kitna lagega?',
+                'Winning bid strategy & estimated BOQ cost batao'
+            ]
+    };
+}
+
+async function chatAboutTender({ tender = {}, mode = 'live', message = '', history = [] }) {
+    if (!message || !String(message).trim()) throw new Error('Question is required');
+    const p = extractTenderProfile(tender, mode);
+    const analysis = analyzeTenderDetails(tender, mode);
+
+    const compactContext = {
+        tender_id: p.tenderId,
+        status: p.isOrg ? 'ORGANISATION' : (p.isAwarded ? 'AWARDED' : (p.isClosed ? 'CLOSED' : 'LIVE_ACTIVE')),
+        title: p.title,
+        organisation: p.org,
+        state: p.state,
+        location: p.location,
+        sector: p.domain.sector,
+        estimated_value: p.estVal > 0 ? formatShortINR(p.estVal) : 'Refer Official NIT',
+        awarded_value: p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Not disclosed / N/A',
+        emd_amount: p.emdVal > 0 ? formatShortINR(p.emdVal) : 'Exempt / Refer NIT',
+        tender_fee: p.feeVal > 0 ? formatShortINR(p.feeVal) : 'Free / Refer NIT',
+        published_date: p.publishedDate,
+        closing_date: p.closingDate,
+        award_date: p.awardDate,
+        bidding_type: p.biddingType,
+        winner: p.winner || 'N/A',
+        total_bids: p.totalBids,
+        bidders: p.bidders.slice(0, 8).map(b => ({ rank: b.rank, name: b.name, price: b.price_formatted || b.price })),
+        similar_awarded_benchmarks: analysis.similar_awarded
+    };
+
+    const sysPrompt = `You are TradeOS Tender AI Advisor embedded directly inside a specific Government Tender's Detail View.
+Answer strictly about THIS opened tender using the exact data provided below.
+Rules:
+- Reply in the exact language/style the user writes in (Hinglish, Hindi, or English).
+- Be concise, accurate, and practical (4-8 crisp bullet points or short paragraphs).
+- NEVER invent numbers not in the tender data; if a field says "Refer Official NIT", clearly advise checking the official NIT PDF.
+- NEVER mention external portal names like GeM, CPPP, GePNIC, NIC, SPMCIL, HARTRON, HUDCO, Nextenders — always say "Official Govt Portal" or "Authorized Govt Notice".
+
+OPENED TENDER DATA:
+${JSON.stringify(compactContext, null, 2)}`;
+
+    try {
+        const msgs = [{ role: 'system', content: sysPrompt }];
+        if (Array.isArray(history)) {
+            history.slice(-6).forEach(h => {
+                if (h && (h.role === 'user' || h.role === 'assistant') && h.content) {
+                    msgs.push({ role: h.role, content: String(h.content).slice(0, 700) });
+                }
+            });
+        }
+        msgs.push({ role: 'user', content: String(message).trim() });
+        const aiText = await callOpenAI(msgs, 'gpt-4o-mini', 0.25, false);
+        if (aiText && typeof aiText === 'string' && aiText.trim()) {
+            return sanitizeAiBrandText(aiText.trim());
+        }
+    } catch (e) {
+        // Fall back seamlessly to rich deterministic Tender Intelligence Engine below
+    }
+
+    const q = String(message).toLowerCase().trim();
+    const isHinglish = /(kya|kaise|kitna|kitne|kaun|batao|samjhao|chahiye|lagega|milegi|chhoot|hindi|hinglish|iska|iske|liye|hai|mein|me\b|karna|jeetein|agli|baar|pichle)/.test(q);
+
+    // 1. Summary / Explain / Overview
+    if (/(summary|explain|overview|what is|details|bare me|samjhao|kya hai|scope|brief)/.test(q)) {
+        if (p.isAwarded) {
+            return isHinglish
+                ? `**Tender Summary (${p.tenderId}):**\n• **Kaam / Item:** ${p.title}\n• **Department:** ${p.org} (${p.state})\n• **Sector:** ${p.domain.sector}\n• **L1 Winner:** ${p.winner || 'Official Award Notice me check karein'}\n• **Award Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Sealed / Official Result dekhein'} | **Total Bids:** ${p.totalBids || 'N/A'}\n• **Award Date:** ${p.awardDate}\n• **Tip:** ${analysis.bid_strategy[0]}`
+                : `**Tender Summary (${p.tenderId}):**\n• **Scope:** ${p.title}\n• **Authority:** ${p.org} (${p.state})\n• **Sector:** ${p.domain.sector}\n• **Winning Contractor (L1):** ${p.winner || 'Refer Official Award Notice'}\n• **Awarded Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Sealed / Refer Official Result'} | **Bids Evaluated:** ${p.totalBids || 'N/A'}\n• **Insight:** ${analysis.bid_strategy[0]}`;
+        }
+        return isHinglish
+            ? `**Tender Summary (${p.tenderId}):**\n• **Kaam / Scope:** ${p.title}\n• **Department:** ${p.org} (${p.state})\n• **Category:** ${p.domain.sector} (${p.biddingType})\n• **Estimated Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : 'Official NIT document me dekhein'}\n• **EMD:** ${p.emdVal > 0 ? formatShortINR(p.emdVal) : 'Exempt / NIT check karein'} | **Fee:** ${p.feeVal > 0 ? formatShortINR(p.feeVal) : 'Free / NIT check karein'}\n• **Closing Date:** ${p.closingDate} (${analysis.urgency.label})`
+            : `**Tender Summary (${p.tenderId}):**\n• **Work Scope:** ${p.title}\n• **Inviting Authority:** ${p.org} (${p.state})\n• **Category:** ${p.domain.sector} (${p.biddingType})\n• **Estimated Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : 'Refer Official NIT Document'}\n• **EMD:** ${p.emdVal > 0 ? formatShortINR(p.emdVal) : 'Exempt / Refer NIT'} | **Fee:** ${p.feeVal > 0 ? formatShortINR(p.feeVal) : 'Free / Refer NIT'}\n• **Closing Date:** ${p.closingDate} (${analysis.urgency.label})`;
+    }
+
+    // 2. Documents & Eligibility
+    if (/(doc|document|eligib|qualif|turnover|experience|checklist|kagaz|certificate|license|chahiye|participate)/.test(q)) {
+        const docList = analysis.eligibility_checklist.map((d, i) => `${i + 1}. ${d}`).join('\n');
+        return isHinglish
+            ? `**Required Documents & Eligibility (${p.domain.sector}):**\n${docList}\n• **Covers:** ${p.noOfCovers}-Cover System (Technical PDF + Financial BOQ)\n• **MSME Benefit:** Valid Udyam MSE / DPIIT Startup certificate hone par aksar EMD aur prior-experience/turnover me relaxation milta hai (exact clause Official NIT me confirm karein).`
+            : `**Key Documents & Eligibility Checklist (${p.domain.sector}):**\n${docList}\n• **Submission Structure:** ${p.noOfCovers}-Cover System (PreQual/Technical + Financial BOQ)\n• **Relaxation Note:** Udyam-registered MSEs and DPIIT Startups are often eligible for EMD and turnover relaxation as per official NIT terms.`;
+    }
+
+    // 3. EMD / Fee / MSME / Exemption / Payment
+    if (/(emd|earnest|fee|msme|udyam|exemp|waiver|chhoot|pbg|guarantee|payment|deposit)/.test(q)) {
+        return isHinglish
+            ? `**EMD, Fee & MSME Rules (${p.tenderId}):**\n• **EMD Amount:** ${p.emdVal > 0 ? formatShortINR(p.emdVal) : '₹ 0 / Exempt ya Official NIT me check karein'}\n• **EMD Exemption:** ${p.emdExemptAllowed}\n• **Tender Fee:** ${p.feeVal > 0 ? formatShortINR(p.feeVal) : 'Free / Official NIT check karein'}\n• **MSME / Startup Chhoot:** Valid **Udyam Registration** hone par Goods & Services tenders me 100% EMD exemption milta hai (Works tenders me Bid Securing Declaration check karein).\n• **Performance Guarantee (PBG):** Contract milne par aam taur par 3%–5% Bank Guarantee / e-PBG dena hota hai.`
+            : `**EMD, Fee & Compliance Breakdown (${p.tenderId}):**\n• **EMD Amount:** ${p.emdVal > 0 ? formatShortINR(p.emdVal) : 'Exempt / Refer Official NIT'}\n• **EMD Exemption Allowed:** ${p.emdExemptAllowed}\n• **Tender Fee:** ${p.feeVal > 0 ? formatShortINR(p.feeVal) : 'Free / Refer Official NIT'}\n• **MSME / Startup Rule:** Udyam-registered MSEs & DPIIT Startups generally receive 100% EMD waiver on Goods & Services notices.\n• **PBG Standard:** 3%–5% of awarded contract value upon Letter of Award (LoA).`;
+    }
+
+    // 4. Dates / Deadline / Timeline
+    if (/(date|deadline|closing|last|time|kab|open|valid|schedule|expire|remaining)/.test(q)) {
+        return isHinglish
+            ? `**Important Dates & Status (${p.tenderId}):**\n• **Status:** ${analysis.urgency.label}\n• **Published / NIT Date:** ${p.publishedDate}\n• **Bid Closing / Last Date:** ${p.closingDate}\n${p.isAwarded ? `• **Award Date:** ${p.awardDate}\n` : ''}${p.validityDays ? `• **Bid Validity:** ${p.validityDays} Days\n` : ''}• **Advice:** Last 24 ghante me portal slow ho sakta hai, isliye DSC signing aur upload kam se kam 1 din pehle complete karein.`
+            : `**Key Dates & Timeline (${p.tenderId}):**\n• **Current Status:** ${analysis.urgency.label}\n• **Published / NIT Date:** ${p.publishedDate}\n• **Closing / Submission Deadline:** ${p.closingDate}\n${p.isAwarded ? `• **Contract Award Date:** ${p.awardDate}\n` : ''}${p.validityDays ? `• **Bid Validity:** ${p.validityDays} Days\n` : ''}• **Tip:** Complete digital signature (DSC) upload at least 24 hours prior to closing to avoid last-minute portal congestion.`;
+    }
+
+    // 5. BOQ / Costing / Estimate / DSR
+    if (/(boq|cost|estimate|budget|material|rate|dsr|price|breakdown|kharch)/.test(q)) {
+        const boq = generateEngineeringBOQ(p.title, `${p.org} ${p.category}`, p.state, p.estVal || p.awardVal || 0);
+        const topItems = boq.boq_items.slice(0, 4).map(it =>
+            `• **${it.item_name.slice(0, 56)}** — ${it.quantity} ${it.unit} (~₹ ${Math.round(it.total_estimated_amount / 100000).toLocaleString('en-IN')}L)`
+        ).join('\n');
+        return `**AI Estimated Cost & BOQ Preview (${boq.category}):**\n${topItems}\n• **Reference Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : (p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Indicative Engineering Model')}\n• Full line-by-line Excel BOQ & supplier RFQs ke liye upar **"Generate Technical BOQ"** button click karein.`;
+    }
+
+    // 6. Winner / L1 / Strategy / Similar Awarded Rates
+    if (/(win|winner|l1|l2|bidder|strategy|margin|competit|jeete|similar|past|pichle|rate|benchmark|risk)/.test(q)) {
+        const parts = [`**Bid Strategy & Rate Intelligence (${p.tenderId}):**`];
+        if (p.isAwarded) {
+            parts.push(`• **L1 Winner:** ${p.winner || 'Refer Official Notice'} | **Final Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Sealed'}`);
+            if (p.bidders.length > 0) {
+                const topB = p.bidders.slice(0, 3).map(b => `${b.rank || 'Bidder'}: ${b.name} (${b.price_formatted || (parseNumericINR(b.price) > 0 ? formatShortINR(parseNumericINR(b.price)) : 'Sealed')})`).join(' | ');
+                parts.push(`• **Disclosed Bidders:** ${topB}`);
+            }
+        }
+        analysis.bid_strategy.forEach(s => parts.push(`• ${s}`));
+        if (analysis.similar_awarded.length > 0) {
+            parts.push('\n**Comparable Past Awarded Contracts on TradeOS:**');
+            analysis.similar_awarded.forEach((s, i) => {
+                parts.push(`${i + 1}. **${s.tender_id}** — ${s.title}\n   Winner: **${s.winner}** | Value: **${s.value_formatted}**`);
+            });
+        }
+        return parts.join('\n');
+    }
+
+    // 7. Department / Location / Contact
+    if (/(dept|department|org|authority|buyer|contact|address|location|state|city|phone|email|kaha|kisne)/.test(q)) {
+        return `**Authority & Location Details (${p.tenderId}):**\n• **Inviting Organisation:** ${p.org}\n• **State / Region:** ${p.state}\n• **Location / Address:** ${p.location}\n${tender.buyer_email ? `• **Official Email:** ${tender.buyer_email}\n` : ''}${tender.buyer_phone ? `• **Official Contact:** ${tender.buyer_phone}\n` : ''}• **Bidding Mode:** ${p.biddingType}`;
+    }
+
+    // Default helpful tender-specific overview
+    return `**AI Brief for ${p.tenderId}:**\n• **Scope:** ${p.title}\n• **Authority:** ${p.org} (${p.state})\n• **Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : (p.estVal > 0 ? formatShortINR(p.estVal) : 'Refer Official NIT')} | **Status:** ${analysis.urgency.label}\n• **Key Tip:** ${analysis.bid_strategy[0]}\n• Aap mujhse is tender ke **documents/eligibility**, **EMD/MSME rules**, **BOQ costing**, ya **winning bid strategy** ke bare me direct pooch sakte hain!`;
+}
+
 module.exports = {
     extractTenderBOQ,
     generateRFQFromBOQ,
     compareQuotes,
     chatAssistant,
     analyzeChatUpload,
-    generateEngineeringBOQ
+    generateEngineeringBOQ,
+    analyzeTenderDetails,
+    chatAboutTender
 };

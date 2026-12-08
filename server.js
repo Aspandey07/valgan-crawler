@@ -701,6 +701,37 @@ app.post('/api/ai/chat/upload', uploadRateLimiter, async (req, res) => {
     }
 });
 
+// 4C. Tender-Scoped AI Details Analysis (for Dedicated AI Section inside Tender Details View)
+app.post('/api/ai/tender/analyze', (req, res) => {
+    try {
+        const { tender, mode } = req.body || {};
+        if (!tender || typeof tender !== 'object') {
+            return res.status(400).json({ error: 'Tender object is required.' });
+        }
+        const analysis = aiService.analyzeTenderDetails(tender, mode || 'live');
+        res.json({ success: true, analysis });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// 4D. Tender-Scoped AI Q&A Chat (answers specifically about the currently opened tender)
+app.post('/api/ai/tender/chat', async (req, res) => {
+    try {
+        const { tender, mode, message, history } = req.body || {};
+        if (!tender || typeof tender !== 'object') {
+            return res.status(400).json({ error: 'Tender object is required.' });
+        }
+        if (!message || !String(message).trim()) {
+            return res.status(400).json({ error: 'Question message is required.' });
+        }
+        const reply = await aiService.chatAboutTender({ tender, mode: mode || 'live', message, history: history || [] });
+        res.json({ success: true, reply });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // 5. AI Engine Status & Diagnostics
 app.get('/api/ai/status', (req, res) => {
     res.json({
