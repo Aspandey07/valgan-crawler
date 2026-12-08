@@ -763,10 +763,11 @@ async function analyzeChatUpload({ fileName, mimeType, base64Data, message = '',
 // =========================================================================
 function sanitizeAiBrandText(str) {
     return String(str || '')
-        .replace(/Central Public Procurement Portal\s*\(?\s*CPPP\s*\)?/gi, 'Central Government Procurement Authority')
-        .replace(/\(\s*(GePNIC|CPPP|GeM|NIC|Nextenders|SPMCIL|IGM|HARTRON|HUDCO)\s*\)/gi, '')
-        .replace(/\b(GePNIC|CPPP|GeM|NIC|Nextenders|SPMCIL|IGM|HARTRON|HUDCO|eprocure\.gov\.in|etenders\.gov\.in)\b/gi, 'Authorized Govt Portal')
-        .replace(/\s+/g, ' ')
+        .replace(/Central Public Procurement Portal\s*[-–—(]?\s*CPPP\s*\)?/gi, 'Central Government Procurement Authority')
+        .replace(/\(\s*(GePNIC|CPPP|NIC|Nextenders|SPMCIL|IGM|HARTRON|HUDCO)\s*\)/gi, '')
+        .replace(/\b(GePNIC|CPPP|Nextenders|SPMCIL|HARTRON|HUDCO|eprocure\.gov\.in|etenders\.gov\.in)\b/gi, 'Authorized Govt Portal')
+        .replace(/\bGeM\b(?!\/\d{4})/gi, 'Authorized Govt Portal')
+        .replace(/[ \t]{2,}/g, ' ')
         .trim();
 }
 
