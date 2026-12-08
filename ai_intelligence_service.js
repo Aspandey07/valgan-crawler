@@ -763,7 +763,9 @@ async function analyzeChatUpload({ fileName, mimeType, base64Data, message = '',
 // =========================================================================
 function sanitizeAiBrandText(str) {
     return String(str || '')
-        .replace(/\b(GePNIC|CPPP|GeM|Nextenders|SPMCIL|IGM|HARTRON|HUDCO|eprocure\.gov\.in|etenders\.gov\.in)\b/gi, 'Authorized Govt Portal')
+        .replace(/Central Public Procurement Portal\s*\(?\s*CPPP\s*\)?/gi, 'Central Government Procurement Authority')
+        .replace(/\(\s*(GePNIC|CPPP|GeM|NIC|Nextenders|SPMCIL|IGM|HARTRON|HUDCO)\s*\)/gi, '')
+        .replace(/\b(GePNIC|CPPP|GeM|NIC|Nextenders|SPMCIL|IGM|HARTRON|HUDCO|eprocure\.gov\.in|etenders\.gov\.in)\b/gi, 'Authorized Govt Portal')
         .replace(/\s+/g, ' ')
         .trim();
 }
@@ -1140,22 +1142,13 @@ ${JSON.stringify(compactContext, null, 2)}`;
             : `**Key Dates & Timeline (${p.tenderId}):**\n• **Current Status:** ${analysis.urgency.label}\n• **Published / NIT Date:** ${p.publishedDate}\n• **Closing / Submission Deadline:** ${p.closingDate}\n${p.isAwarded ? `• **Contract Award Date:** ${p.awardDate}\n` : ''}${p.validityDays ? `• **Bid Validity:** ${p.validityDays} Days\n` : ''}• **Tip:** Complete digital signature (DSC) upload at least 24 hours prior to closing to avoid last-minute portal congestion.`;
     }
 
-    // 5. BOQ / Costing / Estimate / DSR
-    if (/(boq|cost|estimate|budget|material|rate|dsr|price|breakdown|kharch)/.test(q)) {
-        const boq = generateEngineeringBOQ(p.title, `${p.org} ${p.category}`, p.state, p.estVal || p.awardVal || 0);
-        const topItems = boq.boq_items.slice(0, 4).map(it =>
-            `• **${it.item_name.slice(0, 56)}** — ${it.quantity} ${it.unit} (~₹ ${Math.round(it.total_estimated_amount / 100000).toLocaleString('en-IN')}L)`
-        ).join('\n');
-        return `**AI Estimated Cost & BOQ Preview (${boq.category}):**\n${topItems}\n• **Reference Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : (p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Indicative Engineering Model')}\n• Full line-by-line Excel BOQ & supplier RFQs ke liye upar **"Generate Technical BOQ"** button click karein.`;
-    }
-
-    // 6. Winner / L1 / Strategy / Similar Awarded Rates
-    if (/(win|winner|l1|l2|bidder|strategy|margin|competit|jeete|similar|past|pichle|rate|benchmark|risk)/.test(q)) {
+    // 5. Winner / L1 / Strategy / Similar Awarded Rates (checked BEFORE BOQ so "L1 rate analysis" hits winner intelligence!)
+    if (/(win|winner|l1|l2|bidder|strategy|margin|competit|jeete|similar|past|pichle|benchmark|risk)/.test(q)) {
         const parts = [`**Bid Strategy & Rate Intelligence (${p.tenderId}):**`];
         if (p.isAwarded) {
             parts.push(`• **L1 Winner:** ${p.winner || 'Refer Official Notice'} | **Final Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Sealed'}`);
             if (p.bidders.length > 0) {
-                const topB = p.bidders.slice(0, 3).map(b => `${b.rank || 'Bidder'}: ${b.name} (${b.price_formatted || (parseNumericINR(b.price) > 0 ? formatShortINR(parseNumericINR(b.price)) : 'Sealed')})`).join(' | ');
+                const topB = p.bidders.slice(0, 3).map(b => `${b.rank || 'Bidder'}: ${sanitizeAiBrandText(b.name)} (${b.price_formatted || (parseNumericINR(b.price) > 0 ? formatShortINR(parseNumericINR(b.price)) : 'Sealed')})`).join(' | ');
                 parts.push(`• **Disclosed Bidders:** ${topB}`);
             }
         }
@@ -1166,7 +1159,16 @@ ${JSON.stringify(compactContext, null, 2)}`;
                 parts.push(`${i + 1}. **${s.tender_id}** — ${s.title}\n   Winner: **${s.winner}** | Value: **${s.value_formatted}**`);
             });
         }
-        return parts.join('\n');
+        return sanitizeAiBrandText(parts.join('\n'));
+    }
+
+    // 6. BOQ / Costing / Estimate / DSR
+    if (/(boq|cost|estimate|budget|material|rate|dsr|price|breakdown|kharch)/.test(q)) {
+        const boq = generateEngineeringBOQ(p.title, `${p.org} ${p.category}`, p.state, p.estVal || p.awardVal || 0);
+        const topItems = boq.boq_items.slice(0, 4).map(it =>
+            `• **${it.item_name.slice(0, 56)}** — ${it.quantity} ${it.unit} (~₹ ${Math.round(it.total_estimated_amount / 100000).toLocaleString('en-IN')}L)`
+        ).join('\n');
+        return sanitizeAiBrandText(`**AI Estimated Cost & BOQ Preview (${boq.category}):**\n${topItems}\n• **Reference Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : (p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Indicative Engineering Model')}\n• Full line-by-line Excel BOQ & supplier RFQs ke liye upar **"Generate Technical BOQ"** button click karein.`);
     }
 
     // 7. Department / Location / Contact
