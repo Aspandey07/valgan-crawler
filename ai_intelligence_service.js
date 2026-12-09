@@ -660,7 +660,7 @@ Guidelines:
 
     // 1. Greetings
     if (/^(hi|hello|hey|namaste|hii|helo|good morning|good evening)\b/.test(q) && q.length < 30) {
-        return `Namaste! Welcome to **TradeOS Procurement Desk**.\n• **Live Active Tenders:** ${liveCountStr} notices across 28 States & Central Ministries\n• **Awarded Contracts:** ${awardedCountStr} records with L1/L2/L3 winning rates\n• Aap mujhse kisi bhi sector ke tenders search karwa sakte hain, **BOQ estimate** banwa sakte hain, **DSR material rates** ya **EMD/MSME rules** pooch sakte hain.`;
+        return `Welcome to **TradeOS Procurement Desk**.\n• **Live Active Tenders:** ${liveCountStr} notices across 28 States & Central Ministries\n• **Awarded Contracts:** ${awardedCountStr} records with L1/L2/L3 winning rates\n• Ask me to search tenders by sector, generate a **BOQ estimate**, check **DSR material rates**, or review **EMD/MSME rules**.`;
     }
 
     // 2. Live portal stats & counts
@@ -1156,7 +1156,7 @@ Rules:
         today_escalation_pct: null,
         rationale: OPENAI_API_KEY
             ? 'No identical past awarded record or public estimated value was listed for this notice. Open the Official NIT / BOQ document or ask AI below with your item quantity for an instant bid price.'
-            : 'Is tender ka Estimated Value public summary me nahi hai aur exact same past awarded match bhi nahi mila. OpenAI API key configure hone par AI automatic market bid price estimate kar dega, ya aap niche chat me quantity/budget likh kar instant estimate le sakte hain.'
+            : 'Estimated value is not disclosed in this tender summary and no identical past awarded match was found yet. Configure an OpenAI API key for automatic market estimation, or enter your item quantities/budget in the AI chat below.'
     };
 }
 
@@ -1188,10 +1188,10 @@ async function analyzeTenderDetails(tender = {}, mode = 'live') {
             ],
             similar_awarded: [],
             suggested_questions: [
-                'Is organisation ke tenders me kaise participate karein?',
-                'Kaunse documents aur registration chahiye?',
-                'Top winning contractors aur bid strategy batao',
-                'EMD aur MSME exemption rules kya hain?'
+                'How do I participate in tenders from this organisation?',
+                'What documents and vendor registrations are required?',
+                'Show top winning contractors and bid strategy',
+                'What are the EMD and MSME exemption rules?'
             ]
         };
     }
@@ -1230,10 +1230,10 @@ async function analyzeTenderDetails(tender = {}, mode = 'live') {
             ],
             similar_awarded: similarAwarded,
             suggested_questions: [
-                'Is awarded tender ka full rate & L1 analysis batao',
-                'Agli baar is department ka tender kaise jeetein?',
-                'Is work ke liye BOQ & estimated cost breakdown do',
-                'Similar tenders ke liye kaunse documents chahiye?'
+                'Explain the L1 winning rate and bidder spread analysis',
+                'How can we win future tenders from this department?',
+                'Estimate BOQ and approximate cost breakdown for this work',
+                'What eligibility documents are needed for similar tenders?'
             ]
         };
     }
@@ -1287,16 +1287,16 @@ async function analyzeTenderDetails(tender = {}, mode = 'live') {
         similar_awarded: similarAwarded.slice(0, 3),
         suggested_questions: p.isClosed
             ? [
-                'Is tender ka bid kitna hona chahiye tha?',
-                'Is closed tender ka summary simple Hinglish me samjhao',
-                'Is type ke next tender ke liye kya documents chahiye?',
-                'Is category me pichle awarded L1 rates kya rahe hain?'
+                'What should the optimal winning bid price have been?',
+                'Summarize this closed tender in simple terms',
+                'What documents are required for similar upcoming tenders?',
+                'Show past awarded L1 rates in this category'
             ]
             : [
-                'Is tender me kitna bid lagana chahiye? (Today Rate)',
-                'Is tender ko simple Hinglish me samjhao',
-                'Bid karne ke liye kaunse documents & eligibility chahiye?',
-                'EMD, MSME chhoot aur tender fee kitna lagega?'
+                'What should be my recommended bid price today?',
+                'Summarize this tender scope and key terms',
+                'What documents and eligibility are required to bid?',
+                'Explain EMD, MSME waiver, and tender fee details'
             ]
     };
 }
@@ -1447,7 +1447,7 @@ ${JSON.stringify(compactContext, null, 2)}`;
         const topItems = boq.boq_items.slice(0, 4).map(it =>
             `• **${it.item_name.slice(0, 56)}** — ${it.quantity} ${it.unit} (~₹ ${Math.round(it.total_estimated_amount / 100000).toLocaleString('en-IN')}L)`
         ).join('\n');
-        return sanitizeAiBrandText(`**AI Estimated Cost & BOQ Preview (${boq.category}):**\n${topItems}\n• **Reference Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : (p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Indicative Engineering Model')}\n• Full line-by-line Excel BOQ & supplier RFQs ke liye upar **"Generate Technical BOQ"** button click karein.`);
+        return sanitizeAiBrandText(`**AI Estimated Cost & BOQ Preview (${boq.category}):**\n${topItems}\n• **Reference Value:** ${p.estVal > 0 ? formatShortINR(p.estVal) : (p.awardVal > 0 ? formatShortINR(p.awardVal) : 'Indicative Engineering Model')}\n• Click **"Generate Technical BOQ"** in the header above for a full line-by-line Excel BOQ and supplier RFQs.`);
     }
 
     // 7. Department / Location / Contact
@@ -1456,7 +1456,7 @@ ${JSON.stringify(compactContext, null, 2)}`;
     }
 
     // Default helpful tender-specific overview
-    return `**AI Brief for ${p.tenderId}:**\n• **Scope:** ${p.title}\n• **Authority:** ${p.org} (${p.state})\n• **Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : (p.estVal > 0 ? formatShortINR(p.estVal) : 'Refer Official NIT')} | **Status:** ${analysis.urgency.label}\n• **Key Tip:** ${analysis.bid_strategy[0]}\n• Aap mujhse is tender ke **documents/eligibility**, **EMD/MSME rules**, **BOQ costing**, ya **winning bid strategy** ke bare me direct pooch sakte hain!`;
+    return `**AI Brief for ${p.tenderId}:**\n• **Scope:** ${p.title}\n• **Authority:** ${p.org} (${p.state})\n• **Value:** ${p.awardVal > 0 ? formatShortINR(p.awardVal) : (p.estVal > 0 ? formatShortINR(p.estVal) : 'Refer Official NIT')} | **Status:** ${analysis.urgency.label}\n• **Key Tip:** ${analysis.bid_strategy[0]}\n• You can ask me directly about this tender's **recommended bid price**, **eligibility & documents**, **EMD/MSME waiver**, **BOQ costing**, or **winning bid strategy**.`;
 }
 
 module.exports = {
