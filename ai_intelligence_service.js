@@ -919,7 +919,10 @@ function findComparableAwarded(profile) {
             'department', 'ministry', 'custom', 'bid', 'boq', 'rate', 'contract', 'annual', 'year', 'years',
             'qty', 'quantity', 'nos', 'set', 'sets', 'purchase', 'hiring', 'providing', 'provision', 'office',
             'division', 'district', 'state', 'central', 'indian', 'limited', 'corp', 'corporation', 'ltd',
-            'phase', 'part', 'zone', 'block', 'unit', 'based', 'type', 'make', 'model', 'grade', 'class'
+            'phase', 'part', 'zone', 'block', 'unit', 'based', 'type', 'make', 'model', 'grade', 'class',
+            'from', 'into', 'over', 'near', 'between', 'section', 'main', 'national', 'general', 'other',
+            'construction', 'maintenance', 'repair', 'development', 'installation', 'project', 'system',
+            'platform', 'building', 'material', 'equipment', 'lumpsum', 'single', 'package', 'scheme'
         ]);
         const words = String(profile.title || '')
             .toLowerCase()
@@ -928,25 +931,29 @@ function findComparableAwarded(profile) {
             .filter(w => w.length >= 4 && !/^\d+$/.test(w) && !stop.has(w));
         const uniqueWords = Array.from(new Set(words));
 
-        // Multi-pass search against 4,16,000+ Awarded Contracts (RAM + Disk stream fallback via storage.query)
+        // Multi-pass search against 4,16,000+ Awarded Contracts — STRICTLY matching awarded tender TITLE (not contractor name!)
         const queries = [];
-        if (uniqueWords.length >= 2) queries.push(uniqueWords.slice(0, 2).join(' '));
-        if (uniqueWords.length >= 3) queries.push(`${uniqueWords[0]} ${uniqueWords[2]}`);
-        if (uniqueWords.length >= 1) queries.push(uniqueWords[0]);
-        if (uniqueWords.length >= 2) queries.push(uniqueWords[1]);
+        if (uniqueWords.length >= 2) queries.push({ q: uniqueWords.slice(0, 2).join(' '), tokens: uniqueWords.slice(0, 2) });
+        if (uniqueWords.length >= 3) queries.push({ q: `${uniqueWords[0]} ${uniqueWords[2]}`, tokens: [uniqueWords[0], uniqueWords[2]] });
+        if (uniqueWords.length >= 1 && uniqueWords[0].length >= 5) queries.push({ q: uniqueWords[0], tokens: [uniqueWords[0]] });
 
         const seenIds = new Set();
         const collected = [];
 
-        for (const qStr of queries) {
-            if (!qStr || collected.length >= 5) break;
-            const res = storage.query({ type: 'awarded', search: qStr, page: 1, limit: 10 });
+        for (const qObj of queries) {
+            if (!qObj.q || collected.length >= 5) break;
+            const res = storage.query({ type: 'awarded', search: qObj.q, page: 1, limit: 15 });
             if (!res || !Array.isArray(res.items)) continue;
             for (const x of res.items) {
                 const id = String(x.tender_id || x.tender_no || '');
                 const v = parseNumericINR(x.awarded_value) || parseNumericINR(x.contract_value_numeric) || parseNumericINR(x.contract_value);
                 if (!id || id === String(profile.tenderId) || seenIds.has(id) || v <= 0) continue;
-                // If live tender has a known estimate_value, avoid extreme 20x scale outliers in Pass 2/3
+                const candTitle = String(x.title || x.item_nature || '').toLowerCase();
+                if (!candTitle) continue;
+                // Must match search token(s) in the awarded tender's TITLE/SCOPE (never just contractor company name!)
+                const allTokensInTitle = qObj.tokens.every(tok => candTitle.includes(tok));
+                if (!allTokensInTitle) continue;
+                // If live tender has a known estimate_value, avoid extreme 10x scale outliers
                 if (profile.estVal > 0 && (v < profile.estVal * 0.1 || v > profile.estVal * 10)) continue;
                 seenIds.add(id);
                 const dateStr = x.award_date || x.contract_date || '-';
@@ -962,7 +969,7 @@ function findComparableAwarded(profile) {
                     escalation_pct: adj.escalationPct,
                     months_ago: adj.monthsAgo,
                     date: dateStr,
-                    matched_query: qStr
+                    matched_query: qObj.q
                 });
                 if (collected.length >= 5) break;
             }
