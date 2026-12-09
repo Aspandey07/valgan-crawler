@@ -5376,11 +5376,50 @@ function switchTab(tab) {
                 </li>
             `).join('');
 
+            const br = analysis.bid_recommendation || null;
+            const bidRecHtml = br ? `
+                <div class="rounded-2xl p-3.5 shadow-md border ${br.available ? 'bg-gradient-to-br from-emerald-950 via-slate-900 to-indigo-950 text-white border-emerald-500/40' : 'bg-amber-50/90 text-slate-800 border-amber-300'} space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 ${br.available ? 'text-emerald-300' : 'text-amber-800'}">
+                            <i class="fa-solid fa-bullseye"></i>
+                            <span>AI Recommended Bid (Today)</span>
+                        </span>
+                        <span class="text-[9px] font-bold px-2 py-0.5 rounded-full ${br.used_openai ? 'bg-indigo-500/30 text-indigo-200 border border-indigo-400/40' : (br.available ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/30' : 'bg-amber-200/70 text-amber-900')}">
+                            ${escapeModalAiHtml(br.confidence || 'Estimate')}
+                        </span>
+                    </div>
+                    <div>
+                        <div class="text-xl font-black font-mono tracking-tight ${br.available ? 'text-emerald-400' : 'text-slate-900'}">
+                            ${escapeModalAiHtml(br.recommended_bid_formatted || 'Refer Official NIT')}
+                        </div>
+                        ${br.range_formatted ? `
+                            <p class="text-[11px] font-semibold mt-0.5 ${br.available ? 'text-slate-300' : 'text-slate-600'}">
+                                Safe L1 Range: <span class="font-mono font-bold ${br.available ? 'text-white' : 'text-slate-900'}">${escapeModalAiHtml(br.range_formatted)}</span>
+                            </p>
+                        ` : ''}
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md ${br.available ? 'bg-white/10 text-teal-200 border border-white/15' : 'bg-white text-amber-900 border border-amber-300'}">
+                            <i class="fa-solid ${br.used_openai ? 'fa-wand-magic-sparkles' : 'fa-chart-line'} text-[9px]"></i>
+                            ${escapeModalAiHtml(br.source_label || 'AI Benchmark')}
+                        </span>
+                        ${br.historical_median_formatted ? `
+                            <span class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-200 border border-amber-400/30">
+                                Past Median: ${escapeModalAiHtml(br.historical_median_formatted)} (+${escapeModalAiHtml(br.today_escalation_pct)}%)
+                            </span>
+                        ` : ''}
+                    </div>
+                    <p class="text-[11px] leading-relaxed ${br.available ? 'text-slate-300' : 'text-slate-700'}">
+                        ${escapeModalAiHtml(br.rationale || '')}
+                    </p>
+                </div>
+            ` : '';
+
             const similarHtml = (analysis.similar_awarded && analysis.similar_awarded.length > 0) ? `
                 <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 space-y-2">
                     <h5 class="text-[11px] font-black uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
                         <i class="fa-solid fa-trophy text-amber-600"></i>
-                        <span>Comparable Awarded L1 Benchmarks</span>
+                        <span>Past Similar Awarded Rates (${analysis.similar_awarded.length} Matched)</span>
                     </h5>
                     <div class="space-y-1.5">
                         ${analysis.similar_awarded.map(s => `
@@ -5390,7 +5429,10 @@ function switchTab(tab) {
                                     <span class="font-mono text-[11px] font-black text-emerald-700 shrink-0">${escapeModalAiHtml(s.value_formatted)}</span>
                                 </div>
                                 <p class="text-[11px] font-semibold text-slate-800 line-clamp-1">${escapeModalAiHtml(s.title)}</p>
-                                <p class="text-[10px] text-slate-500 truncate">L1: ${escapeModalAiHtml(s.winner)}</p>
+                                <div class="flex items-center justify-between gap-2 text-[10px]">
+                                    <span class="text-slate-500 truncate">L1: ${escapeModalAiHtml(s.winner)}</span>
+                                    ${s.today_adjusted_formatted ? `<span class="font-mono font-bold text-indigo-700 shrink-0">Today: ${escapeModalAiHtml(s.today_adjusted_formatted)}</span>` : ''}
+                                </div>
                             </div>
                         `).join('')}
                     </div>
@@ -5398,6 +5440,8 @@ function switchTab(tab) {
             ` : '';
 
             briefEl.innerHTML = `
+                ${bidRecHtml}
+
                 <div class="bg-white border border-indigo-200/80 rounded-xl p-3 shadow-2xs space-y-2">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">

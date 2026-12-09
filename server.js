@@ -702,13 +702,13 @@ app.post('/api/ai/chat/upload', uploadRateLimiter, async (req, res) => {
 });
 
 // 4C. Tender-Scoped AI Details Analysis (for Dedicated AI Section inside Tender Details View)
-app.post('/api/ai/tender/analyze', (req, res) => {
+app.post('/api/ai/tender/analyze', async (req, res) => {
     try {
         const { tender, mode } = req.body || {};
         if (!tender || typeof tender !== 'object') {
             return res.status(400).json({ error: 'Tender object is required.' });
         }
-        const analysis = aiService.analyzeTenderDetails(tender, mode || 'live');
+        const analysis = await aiService.analyzeTenderDetails(tender, mode || 'live');
         res.json({ success: true, analysis });
     } catch (err) {
         res.status(500).json({ error: err.message });

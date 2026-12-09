@@ -879,41 +879,284 @@ function extractTenderProfile(t = {}, mode = 'live') {
     };
 }
 
+function parseAwardDateToObj(dateStr) {
+    if (!dateStr || dateStr === '-') return null;
+    try {
+        const cleaned = String(dateStr)
+            .replace(/(\d{1,2})-([A-Za-z]{3})-(\d{4})/, '$2 $1, $3')
+            .replace(/(\d{1,2})\/(\d{1,2})\/(\d{4})/, '$3-$2-$1');
+        const dt = new Date(cleaned);
+        return isNaN(dt.getTime()) ? null : dt;
+    } catch {
+        return null;
+    }
+}
+
+function adjustHistoricalValueToToday(rawVal, dateStr) {
+    const val = parseNumericINR(rawVal);
+    if (val <= 0) return { adjusted: 0, escalationPct: 0, monthsAgo: 0 };
+    const dt = parseAwardDateToObj(dateStr);
+    if (!dt) return { adjusted: Math.round(val * 1.04), escalationPct: 4.0, monthsAgo: 8 };
+    const diffMs = Math.max(0, Date.now() - dt.getTime());
+    const monthsAgo = Math.round(diffMs / (1000 * 60 * 60 * 24 * 30.4));
+    // Standard Indian WPI / CPWD procurement cost escalation (~6.0% annual, capped at 18%)
+    const annualRate = 0.06;
+    const rawPct = Math.min(0.18, Math.max(0, (monthsAgo / 12) * annualRate));
+    const adjusted = Math.round(val * (1 + rawPct));
+    return {
+        adjusted,
+        escalationPct: Number((rawPct * 100).toFixed(1)),
+        monthsAgo
+    };
+}
+
 function findComparableAwarded(profile) {
     if (!storage || profile.isOrg) return [];
     try {
-        const stop = new Set(['supply', 'work', 'works', 'tender', 'procurement', 'service', 'services', 'for', 'and', 'the', 'of', 'in', 'to', 'with', 'at', 'under', 'various', 'items', 'item', 'india', 'govt', 'government', 'department', 'ministry', 'custom', 'bid', 'boq']);
+        const stop = new Set([
+            'supply', 'work', 'works', 'tender', 'procurement', 'service', 'services', 'for', 'and', 'the',
+            'of', 'in', 'to', 'with', 'at', 'under', 'various', 'items', 'item', 'india', 'govt', 'government',
+            'department', 'ministry', 'custom', 'bid', 'boq', 'rate', 'contract', 'annual', 'year', 'years',
+            'qty', 'quantity', 'nos', 'set', 'sets', 'purchase', 'hiring', 'providing', 'provision', 'office',
+            'division', 'district', 'state', 'central', 'indian', 'limited', 'corp', 'corporation', 'ltd',
+            'phase', 'part', 'zone', 'block', 'unit', 'based', 'type', 'make', 'model', 'grade', 'class'
+        ]);
         const words = String(profile.title || '')
             .toLowerCase()
             .replace(/[^a-z0-9\s]/g, ' ')
             .split(/\s+/)
-            .filter(w => w.length >= 4 && !stop.has(w));
-        const queryStr = words.slice(0, 2).join(' ');
-        if (!queryStr) return [];
-        const res = storage.query({ type: 'awarded', search: queryStr, page: 1, limit: 6 });
-        if (!res || !Array.isArray(res.items)) return [];
-        return res.items
-            .filter(x => {
+            .filter(w => w.length >= 4 && !/^\d+$/.test(w) && !stop.has(w));
+        const uniqueWords = Array.from(new Set(words));
+
+        // Multi-pass search against 4,16,000+ Awarded Contracts (RAM + Disk stream fallback via storage.query)
+        const queries = [];
+        if (uniqueWords.length >= 2) queries.push(uniqueWords.slice(0, 2).join(' '));
+        if (uniqueWords.length >= 3) queries.push(`${uniqueWords[0]} ${uniqueWords[2]}`);
+        if (uniqueWords.length >= 1) queries.push(uniqueWords[0]);
+        if (uniqueWords.length >= 2) queries.push(uniqueWords[1]);
+
+        const seenIds = new Set();
+        const collected = [];
+
+        for (const qStr of queries) {
+            if (!qStr || collected.length >= 5) break;
+            const res = storage.query({ type: 'awarded', search: qStr, page: 1, limit: 10 });
+            if (!res || !Array.isArray(res.items)) continue;
+            for (const x of res.items) {
                 const id = String(x.tender_id || x.tender_no || '');
-                const v = parseNumericINR(x.awarded_value) || parseNumericINR(x.contract_value_numeric);
-                return id !== String(profile.tenderId) && v > 0;
-            })
-            .slice(0, 3)
-            .map(x => ({
-                tender_id: x.tender_id || x.tender_no || 'AOC',
-                title: sanitizeAiBrandText(x.title || x.item_nature || 'Awarded Contract').slice(0, 80),
-                winner: sanitizeAiBrandText(x.contractor_name || x.awarded_person_name || 'Verified Contractor').slice(0, 48),
-                value_formatted: x.awarded_value_formatted || x.contract_value_formatted || formatShortINR(parseNumericINR(x.awarded_value) || parseNumericINR(x.contract_value_numeric)),
-                date: x.award_date || x.contract_date || '-'
-            }));
+                const v = parseNumericINR(x.awarded_value) || parseNumericINR(x.contract_value_numeric) || parseNumericINR(x.contract_value);
+                if (!id || id === String(profile.tenderId) || seenIds.has(id) || v <= 0) continue;
+                // If live tender has a known estimate_value, avoid extreme 20x scale outliers in Pass 2/3
+                if (profile.estVal > 0 && (v < profile.estVal * 0.1 || v > profile.estVal * 10)) continue;
+                seenIds.add(id);
+                const dateStr = x.award_date || x.contract_date || '-';
+                const adj = adjustHistoricalValueToToday(v, dateStr);
+                collected.push({
+                    tender_id: id,
+                    title: sanitizeAiBrandText(x.title || x.item_nature || 'Awarded Contract').slice(0, 85),
+                    winner: sanitizeAiBrandText(x.contractor_name || x.awarded_person_name || 'Verified Contractor').slice(0, 48),
+                    value_numeric: v,
+                    value_formatted: x.awarded_value_formatted || x.contract_value_formatted || formatShortINR(v),
+                    today_adjusted_numeric: adj.adjusted,
+                    today_adjusted_formatted: formatShortINR(adj.adjusted),
+                    escalation_pct: adj.escalationPct,
+                    months_ago: adj.monthsAgo,
+                    date: dateStr,
+                    matched_query: qStr
+                });
+                if (collected.length >= 5) break;
+            }
+        }
+        return collected;
     } catch {
         return [];
     }
 }
 
-function analyzeTenderDetails(tender = {}, mode = 'live') {
+function calcMedian(nums) {
+    if (!nums || nums.length === 0) return 0;
+    const sorted = nums.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0 ? Math.round((sorted[mid - 1] + sorted[mid]) / 2) : Math.round(sorted[mid]);
+}
+
+async function computeRecommendedBid(p, similarAwarded = []) {
+    if (p.isOrg || p.isAwarded) return null;
+
+    const pricedHist = similarAwarded.filter(s => s.value_numeric > 0 && s.today_adjusted_numeric > 0);
+    const hasHist = pricedHist.length > 0;
+    const histRawMedian = hasHist ? calcMedian(pricedHist.map(s => s.value_numeric)) : 0;
+    const histTodayMedian = hasHist ? calcMedian(pricedHist.map(s => s.today_adjusted_numeric)) : 0;
+    const avgEscPct = hasHist
+        ? Number((pricedHist.reduce((acc, s) => acc + (s.escalation_pct || 0), 0) / pricedHist.length).toFixed(1))
+        : 0;
+
+    // 1. Check if we can build a strong Historical Awarded Benchmark (adjusted to today's date)
+    let baseTarget = 0;
+    let baseLow = 0;
+    let baseHigh = 0;
+    let sourceType = 'ESTIMATE_NEEDED';
+    let sourceLabel = 'Refer Official NIT / Configure OpenAI';
+    let confidence = 'Indicative';
+    let rationale = '';
+
+    if (hasHist && p.estVal > 0) {
+        // Blend historical date-adjusted L1 median with current PAC estimate (60% historical L1, 40% current PAC -5%)
+        const pacCompetitive = Math.round(p.estVal * 0.94);
+        baseTarget = Math.round((histTodayMedian * 0.6) + (pacCompetitive * 0.4));
+        baseLow = Math.round(baseTarget * 0.94);
+        baseHigh = Math.round(Math.min(p.estVal * 0.99, baseTarget * 1.05));
+        sourceType = 'HISTORICAL_AWARDED_AND_PAC';
+        sourceLabel = `Based on ${pricedHist.length} Past Awarded Bid${pricedHist.length > 1 ? 's' : ''} + Current PAC`;
+        confidence = pricedHist.length >= 2 ? 'High' : 'Medium';
+        rationale = `Matched ${pricedHist.length} similar past awarded contract${pricedHist.length > 1 ? 's' : ''} (historical L1 median ${formatShortINR(histRawMedian)}, adjusted +${avgEscPct}% to today's date = ${formatShortINR(histTodayMedian)}) and calibrated against current estimate (${formatShortINR(p.estVal)}).`;
+    } else if (hasHist) {
+        baseTarget = histTodayMedian;
+        baseLow = Math.round(histTodayMedian * 0.92);
+        baseHigh = Math.round(histTodayMedian * 1.06);
+        sourceType = 'HISTORICAL_AWARDED';
+        sourceLabel = `Based on ${pricedHist.length} Past Awarded Contract${pricedHist.length > 1 ? 's' : ''} (Today-Adjusted)`;
+        confidence = pricedHist.length >= 2 ? 'High' : 'Medium';
+        rationale = `Found ${pricedHist.length} similar past awarded contract${pricedHist.length > 1 ? 's' : ''} with historical L1 median ${formatShortINR(histRawMedian)}. Adjusted by +${avgEscPct}% for current market inflation to today's date.`;
+    } else if (p.estVal > 0) {
+        // Empirical Indian Govt L1 benchmark: 4% to 9% below PAC estimate
+        baseTarget = Math.round(p.estVal * 0.94);
+        baseLow = Math.round(p.estVal * 0.91);
+        baseHigh = Math.round(p.estVal * 0.97);
+        sourceType = 'PAC_BENCHMARK';
+        sourceLabel = 'PAC Estimate L1 Benchmark (-6% Target)';
+        confidence = 'Medium';
+        rationale = `No exact identical past awarded match found in quick lookup. Using standard Indian Govt L1 competitive pricing (3%–9% below Estimated PAC of ${formatShortINR(p.estVal)}).`;
+    } else if (p.emdVal > 0) {
+        // Reverse-derive PAC from standard 2% EMD rule (GFR 2017 / CPWD)
+        const derivedPac = Math.round(p.emdVal * 50);
+        baseTarget = Math.round(derivedPac * 0.94);
+        baseLow = Math.round(derivedPac * 0.88);
+        baseHigh = Math.round(derivedPac * 1.00);
+        sourceType = 'EMD_DERIVED';
+        sourceLabel = 'EMD-Derived Bid Estimate (2% GFR Rule)';
+        confidence = 'Indicative';
+        rationale = `Estimated PAC is not disclosed in summary, so an indicative value (~${formatShortINR(derivedPac)}) was derived from the ₹ ${Math.round(p.emdVal).toLocaleString('en-IN')} EMD (standard 2% bid security norm). Verify exact quantities in official NIT/BOQ.`;
+    }
+
+    // 2. Call OpenAI API when configured:
+    //    - ALWAYS when no historical awarded match exists (exact user requirement!)
+    //    - OR to refine and explain the today-adjusted bid when historical matches exist
+    if (OPENAI_API_KEY && Date.now() >= openAiQuotaCooldownUntil) {
+        try {
+            const promptPayload = {
+                today_date: new Date().toISOString().slice(0, 10),
+                tender: {
+                    id: p.tenderId,
+                    title: p.title,
+                    organisation: p.org,
+                    state: p.state,
+                    sector: p.domain.sector,
+                    estimated_pac_inr: p.estVal || null,
+                    emd_inr: p.emdVal || null,
+                    quantity: p.quantity || null,
+                    bidding_type: p.biddingType
+                },
+                historical_awarded_matches: pricedHist.slice(0, 4).map(h => ({
+                    tender_id: h.tender_id,
+                    title: h.title,
+                    awarded_value_inr: h.value_numeric,
+                    award_date: h.date,
+                    today_adjusted_inr: h.today_adjusted_numeric
+                })),
+                baseline_calc_inr: baseTarget || null
+            };
+            const aiMsgs = [
+                {
+                    role: 'system',
+                    content: `You are an expert Indian Government Tender Pricing & L1 Bid Estimator.
+Given a live Indian government tender and any comparable past awarded contracts (if found), calculate the optimal recommended L1 bid amount in INR for TODAY's date.
+Rules:
+- If historical_awarded_matches exist, base today's recommended bid on those past awarded values adjusted for inflation/date + current PAC estimate (if provided).
+- If NO historical matches exist and estimated_pac_inr is null, estimate a realistic Indian government procurement market budget range in INR based on the item/work title, quantity, sector, and typical Indian CPWD/PSU rates.
+- NEVER mention external portal names (GeM, CPPP, GePNIC, NIC, SPMCIL, etc.).
+- Return STRICT JSON ONLY:
+{
+  "recommended_bid_inr": <integer INR>,
+  "bid_range_low_inr": <integer INR>,
+  "bid_range_high_inr": <integer INR>,
+  "confidence": "High" | "Medium" | "Indicative",
+  "rationale": "<concise 2-sentence explanation of why this bid price fits today's market>"
+}`
+                },
+                { role: 'user', content: JSON.stringify(promptPayload) }
+            ];
+            const aiObj = await callOpenAI(aiMsgs, 'gpt-4o-mini', 0.15, true);
+            const aiTarget = parseNumericINR(aiObj?.recommended_bid_inr);
+            if (aiTarget > 0) {
+                const aiLow = parseNumericINR(aiObj?.bid_range_low_inr) || Math.round(aiTarget * 0.93);
+                const aiHigh = parseNumericINR(aiObj?.bid_range_high_inr) || Math.round(aiTarget * 1.06);
+                return {
+                    available: true,
+                    used_openai: true,
+                    source_type: hasHist ? 'HISTORICAL_PLUS_OPENAI' : 'OPENAI_ESTIMATE',
+                    source_label: hasHist
+                        ? `Past Awarded (${pricedHist.length}) + OpenAI Today-Adjusted`
+                        : 'OpenAI Market Bid Estimate (No Exact Past Match)',
+                    confidence: aiObj.confidence || (hasHist ? 'High' : 'Indicative'),
+                    recommended_bid_inr: Math.round(aiTarget),
+                    recommended_bid_formatted: formatShortINR(aiTarget),
+                    range_low_inr: Math.round(Math.min(aiLow, aiTarget)),
+                    range_high_inr: Math.round(Math.max(aiHigh, aiTarget)),
+                    range_formatted: `${formatShortINR(Math.min(aiLow, aiTarget))} – ${formatShortINR(Math.max(aiHigh, aiTarget))}`,
+                    historical_matches_count: pricedHist.length,
+                    historical_median_formatted: hasHist ? formatShortINR(histRawMedian) : null,
+                    today_escalation_pct: hasHist ? avgEscPct : null,
+                    rationale: sanitizeAiBrandText(aiObj.rationale || rationale || 'Calculated using OpenAI procurement rate benchmarking for today’s Indian market.')
+                };
+            }
+        } catch (e) {
+            // Gracefully continue with deterministic historical / PAC / EMD estimate below
+        }
+    }
+
+    if (baseTarget > 0) {
+        return {
+            available: true,
+            used_openai: false,
+            source_type: sourceType,
+            source_label: sourceLabel,
+            confidence,
+            recommended_bid_inr: baseTarget,
+            recommended_bid_formatted: formatShortINR(baseTarget),
+            range_low_inr: baseLow,
+            range_high_inr: baseHigh,
+            range_formatted: `${formatShortINR(baseLow)} – ${formatShortINR(baseHigh)}`,
+            historical_matches_count: pricedHist.length,
+            historical_median_formatted: hasHist ? formatShortINR(histRawMedian) : null,
+            today_escalation_pct: hasHist ? avgEscPct : null,
+            rationale
+        };
+    }
+
+    return {
+        available: false,
+        used_openai: false,
+        openai_configured: Boolean(OPENAI_API_KEY),
+        source_type: 'NEEDS_NIT_OR_OPENAI',
+        source_label: OPENAI_API_KEY ? 'Check Official NIT / BOQ Quantities' : 'Add OpenAI API Key / Check NIT BOQ',
+        confidence: 'Unavailable',
+        recommended_bid_inr: 0,
+        recommended_bid_formatted: 'Refer Official NIT / BOQ',
+        range_formatted: null,
+        historical_matches_count: 0,
+        historical_median_formatted: null,
+        today_escalation_pct: null,
+        rationale: OPENAI_API_KEY
+            ? 'No identical past awarded record or public estimated value was listed for this notice. Open the Official NIT / BOQ document or ask AI below with your item quantity for an instant bid price.'
+            : 'Is tender ka Estimated Value public summary me nahi hai aur exact same past awarded match bhi nahi mila. OpenAI API key configure hone par AI automatic market bid price estimate kar dega, ya aap niche chat me quantity/budget likh kar instant estimate le sakte hain.'
+    };
+}
+
+async function analyzeTenderDetails(tender = {}, mode = 'live') {
     const p = extractTenderProfile(tender, mode);
     const similarAwarded = findComparableAwarded(p);
+    const bidRecommendation = (!p.isOrg && !p.isAwarded) ? await computeRecommendedBid(p, similarAwarded) : null;
 
     if (p.isOrg) {
         const activeCnt = Number(tender.active_tenders_count || 0);
@@ -1033,19 +1276,20 @@ function analyzeTenderDetails(tender = {}, mode = 'live') {
         ],
         eligibility_checklist: p.domain.docs,
         bid_strategy: strategy,
-        similar_awarded: similarAwarded,
+        bid_recommendation: bidRecommendation,
+        similar_awarded: similarAwarded.slice(0, 3),
         suggested_questions: p.isClosed
             ? [
+                'Is tender ka bid kitna hona chahiye tha?',
                 'Is closed tender ka summary simple Hinglish me samjhao',
                 'Is type ke next tender ke liye kya documents chahiye?',
-                'Is work ka approximate BOQ & cost estimate batao',
                 'Is category me pichle awarded L1 rates kya rahe hain?'
             ]
             : [
+                'Is tender me kitna bid lagana chahiye? (Today Rate)',
                 'Is tender ko simple Hinglish me samjhao',
                 'Bid karne ke liye kaunse documents & eligibility chahiye?',
-                'EMD, MSME chhoot aur tender fee kitna lagega?',
-                'Winning bid strategy & estimated BOQ cost batao'
+                'EMD, MSME chhoot aur tender fee kitna lagega?'
             ]
     };
 }
@@ -1053,9 +1297,10 @@ function analyzeTenderDetails(tender = {}, mode = 'live') {
 async function chatAboutTender({ tender = {}, mode = 'live', message = '', history = [] }) {
     if (!message || !String(message).trim()) throw new Error('Question is required');
     const p = extractTenderProfile(tender, mode);
-    const analysis = analyzeTenderDetails(tender, mode);
+    const analysis = await analyzeTenderDetails(tender, mode);
 
     const compactContext = {
+        today_date: new Date().toISOString().slice(0, 10),
         tender_id: p.tenderId,
         status: p.isOrg ? 'ORGANISATION' : (p.isAwarded ? 'AWARDED' : (p.isClosed ? 'CLOSED' : 'LIVE_ACTIVE')),
         title: p.title,
@@ -1074,6 +1319,7 @@ async function chatAboutTender({ tender = {}, mode = 'live', message = '', histo
         winner: p.winner || 'N/A',
         total_bids: p.totalBids,
         bidders: p.bidders.slice(0, 8).map(b => ({ rank: b.rank, name: b.name, price: b.price_formatted || b.price })),
+        ai_bid_recommendation: analysis.bid_recommendation || null,
         similar_awarded_benchmarks: analysis.similar_awarded
     };
 
@@ -1082,7 +1328,7 @@ Answer strictly about THIS opened tender using the exact data provided below.
 Rules:
 - Reply in the exact language/style the user writes in (Hinglish, Hindi, or English).
 - Be concise, accurate, and practical (4-8 crisp bullet points or short paragraphs).
-- NEVER invent numbers not in the tender data; if a field says "Refer Official NIT", clearly advise checking the official NIT PDF.
+- When the user asks what bid price to quote ("kitna bid hona chahiye", "recommended bid", "quote amount"), ALWAYS give a clear recommended INR bid target & safe range based on similar_awarded_benchmarks (adjusted for today's date) + estimated_value, OR if neither is present, provide a realistic market estimate for Indian government procurement and note to verify exact BOQ quantities in the NIT.
 - NEVER mention external portal names like GeM, CPPP, GePNIC, NIC, SPMCIL, HARTRON, HUDCO, Nextenders — always say "Official Govt Portal" or "Authorized Govt Notice".
 
 OPENED TENDER DATA:
@@ -1107,7 +1353,32 @@ ${JSON.stringify(compactContext, null, 2)}`;
     }
 
     const q = String(message).toLowerCase().trim();
-    const isHinglish = /(kya|kaise|kitna|kitne|kaun|batao|samjhao|chahiye|lagega|milegi|chhoot|hindi|hinglish|iska|iske|liye|hai|mein|me\b|karna|jeetein|agli|baar|pichle)/.test(q);
+    const isHinglish = /(kya|kaise|kitna|kitne|kaun|batao|samjhao|chahiye|lagega|milegi|chhoot|hindi|hinglish|iska|iske|liye|hai|mein|me\b|karna|jeetein|agli|baar|pichle|lagana|hona|aaj)/.test(q);
+
+    // 0. Recommended Bid Price / "kitna bid hona chahiye?" (checked FIRST for Live/Closed!)
+    if (!p.isAwarded && !p.isOrg && /(kitna bid|bid kitna|bid hona|bid lagana|bid price|bid amount|quote|kya rate|today rate|optimal bid|recommended bid|suggested bid)/.test(q)) {
+        const br = analysis.bid_recommendation;
+        const lines = [`**AI Recommended Bid Price (${p.tenderId}):**`];
+        if (br && br.available) {
+            lines.push(`• **Target Winning Bid (Today):** ${br.recommended_bid_formatted}`);
+            lines.push(`• **Safe Competitive Range:** ${br.range_formatted}`);
+            lines.push(`• **Basis (${br.confidence} Confidence):** ${br.source_label}`);
+            if (br.historical_median_formatted) {
+                lines.push(`• **Past Similar Awarded Median:** ${br.historical_median_formatted} → Adjusted **+${br.today_escalation_pct}%** for today's date`);
+            }
+            lines.push(`• **Reasoning:** ${br.rationale}`);
+        } else {
+            lines.push(`• **Target Bid:** ${br ? br.recommended_bid_formatted : 'Refer Official NIT / BOQ'}`);
+            lines.push(`• ${br ? br.rationale : 'Check Official NIT quantities to calculate exact bid.'}`);
+        }
+        if (analysis.similar_awarded && analysis.similar_awarded.length > 0) {
+            lines.push('\n**Past Similar Awarded Contracts Used for Reference:**');
+            analysis.similar_awarded.forEach((s, i) => {
+                lines.push(`${i + 1}. **${s.tender_id}** (${s.date}) — Awarded: **${s.value_formatted}** → Today Est: **${s.today_adjusted_formatted}**\n   L1 Winner: ${s.winner}`);
+            });
+        }
+        return sanitizeAiBrandText(lines.join('\n'));
+    }
 
     // 1. Summary / Explain / Overview
     if (/(summary|explain|overview|what is|details|bare me|samjhao|kya hai|scope|brief)/.test(q)) {
