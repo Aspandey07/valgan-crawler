@@ -21,16 +21,19 @@ if (!fs.existsSync(CRAWLER_DIR)) {
 
 const nodeModulesPath = path.join(CRAWLER_DIR, 'node_modules');
 
+// 1-vCPU HOSTINGER LOW-CPU SAFE MODE ROTATION:
+// Strictly 1 crawler process at a time (NEVER 2 Chrome instances concurrently!),
+// spawned with Linux `nice -n 15` so `tradeos_web` always has top priority,
+// and generous CPU cool-down pauses between Chrome shifts to keep sustained CPU < 25%.
 const CRAWLERS = [
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
-    { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 90 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
-    { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 4.5 * 60 * 1000 },
-    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 3 * 60 * 1000 },
-    { name: 'Awarded Value Enricher', script: path.join(__dirname, 'awarded_value_enricher.js'), durationMs: 3 * 60 * 1000 }
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 90 * 1000 },
+    { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 90 * 1000, cooldownMs: 25 * 1000 },
+    { name: 'GeM Awarded Harvester', script: path.join(__dirname, 'gem_state_awarded_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 90 * 1000 },
+    { name: 'NIC Primary Public Feeds (eprocure/etenders)', script: path.join(__dirname, 'nic_primary_harvester.js'), durationMs: 75 * 1000, cooldownMs: 25 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 90 * 1000 },
+    { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 2.5 * 60 * 1000, cooldownMs: 30 * 1000 },
+    { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000, cooldownMs: 75 * 1000 },
+    { name: 'Awarded Value Enricher', script: path.join(__dirname, 'awarded_value_enricher.js'), durationMs: 2.5 * 60 * 1000, cooldownMs: 90 * 1000 }
 ];
 
 // Legacy NIC State Zones (currently maintenance/CAPTCHA-gated): checked periodically every 8 full cycles (~75-90 mins)
@@ -87,10 +90,13 @@ async function runShift(crawler) {
             ? 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
             : (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : '/usr/bin/chromium');
 
-        activeChild = spawn('node', [
-            '--max-old-space-size=800',
-            crawler.script
-        ], {
+        // Run child crawlers with low CPU priority (`nice -n 15`) on Linux so tradeos_web stays snappy
+        const spawnCmd = process.platform === 'linux' ? 'nice' : 'node';
+        const spawnArgs = process.platform === 'linux'
+            ? ['-n', '15', 'node', '--max-old-space-size=650', crawler.script]
+            : ['--max-old-space-size=650', crawler.script];
+
+        activeChild = spawn(spawnCmd, spawnArgs, {
             cwd: path.dirname(crawler.script),
             env: { 
                 ...process.env, 
@@ -133,7 +139,8 @@ async function runShift(crawler) {
                 if (process.platform === 'win32') {
                     spawn('taskkill', ['/pid', child.pid, '/f', '/t']);
                 } else {
-                    spawn('pkill', ['-9', '-P', child.pid]);
+                    // Kill entire descendant tree including any grandchild headless chrome processes
+                    spawn('sh', ['-c', `pkill -9 -P ${child.pid} 2>/dev/null || true; pkill -9 -f "chrome.*--headless" 2>/dev/null || true; rm -rf /tmp/gem_live_prof_* /tmp/gem_awarded_prof_* 2>/dev/null || true`]);
                     try { child.kill('SIGKILL'); } catch(e){}
                 }
             } catch(e) {}
@@ -202,8 +209,10 @@ async function startRotation() {
             }
         }
 
-        log(`💤 Polite pause 5s before next shift...`);
-        await new Promise(r => setTimeout(r, 5000));
+        const pauseMs = Number(crawler.cooldownMs) || 45 * 1000;
+        persistRotatorStatus({ status: 'COOLDOWN', last_progress: `Low-CPU breathing pause (${Math.round(pauseMs / 1000)}s) before ${CRAWLERS[currentIndex]?.name}` });
+        log(`💤 Low-CPU Safe Mode breathing pause (${Math.round(pauseMs / 1000)}s) to keep Hostinger CPU usage low...`);
+        await new Promise(r => setTimeout(r, pauseMs));
     }
 }
 
