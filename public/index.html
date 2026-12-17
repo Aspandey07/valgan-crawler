@@ -4949,11 +4949,13 @@ function switchTab(tab) {
             ];
 
             const coversCount = t.no_of_covers || 2;
-            const officialUrl = t.tender_url || t.detail_url || '';
-            const activeDocChecklist = (Array.isArray(t.required_documents) && t.required_documents.length > 0)
-                ? t.required_documents
-                : standardDocChecklist;
+            let officialUrl = t.tender_url || t.detail_url || '';
+            if (/^GEM\/\d{4}\/R\//i.test(String(tenderId)) && /showbidDocument\/(\d+)/i.test(officialUrl)) {
+                officialUrl = officialUrl.replace(/showbidDocument\//i, 'showradocumentPdf/');
+            }
+            const isDirectPdfUrl = /showbidDocument\/|showradocumentPdf\/|\.pdf(\?|$)/i.test(officialUrl);
             const hasOfficialDocsList = Array.isArray(t.required_documents) && t.required_documents.length > 0;
+            const activeDocChecklist = hasOfficialDocsList ? t.required_documents : [];
             const hasDeepEligibility = Boolean(
                 t.epbg_percentage || t.min_bidder_turnover || t.oem_turnover || t.past_experience_years ||
                 t.mse_relaxation || t.startup_relaxation || t.mse_purchase_preference || t.mii_purchase_preference ||
@@ -5000,8 +5002,8 @@ function switchTab(tab) {
                                 </button>
                                 ${officialUrl ? `
                                     <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
-                                        <i class="fa-solid fa-file-pdf"></i>
-                                        <span>Official Notice PDF</span>
+                                        <i class="fa-solid ${isDirectPdfUrl ? 'fa-file-pdf' : 'fa-arrow-up-right-from-square'}"></i>
+                                        <span>${isDirectPdfUrl ? 'Download Bid PDF' : 'Open Official Portal'}</span>
                                     </a>
                                 ` : ''}
                             </div>
@@ -5088,77 +5090,68 @@ function switchTab(tab) {
 
                             <!-- Right: Covers Information -->
                             <div class="lg:col-span-7 gepnic-section">
-                                <div class="gepnic-tab">Covers Information, No. Of Covers - ${coversCount}</div>
+                                <div class="gepnic-tab">Bid Packet / Submission Structure (${coversCount} Cover${coversCount > 1 ? 's' : ''})</div>
                                 <table class="gepnic-table">
                                     <thead>
                                         <tr class="gepnic-colhead">
-                                            <th style="width: 65px; text-align: center;">Cover No</th>
-                                            <th style="width: 130px;">Cover Type</th>
-                                            <th>Description</th>
-                                            <th style="width: 90px; text-align: center;">Document Type</th>
+                                            <th style="width: 65px; text-align: center;">Cover</th>
+                                            <th style="width: 140px;">Packet Type</th>
+                                            <th>Required Submission Details</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr>
                                             <td style="text-align: center; font-weight: bold; color: #475569;">1</td>
-                                            <td style="font-weight: 600; color: #0f172a;">Fee/PreQual/Technical</td>
+                                            <td style="font-weight: 600; color: #0f172a;">Fee / PreQual / Technical</td>
                                             <td>
+                                                ${hasOfficialDocsList ? `
                                                 <div class="space-y-1 py-0.5">
-                                                    ${hasOfficialDocsList ? `<div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-circle-check mr-1"></i>Official Bid Document Checklist (${activeDocChecklist.length} items)</div>` : ''}
-                                                    ${activeDocChecklist.map((item, idx) => `
+                                                    <div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-circle-check mr-1"></i>Official Required Seller Documents (${activeDocChecklist.length})</div>
+                                                    ${activeDocChecklist.map((item) => `
                                                         <div class="gepnic-doc-item">
                                                             <label class="gepnic-check-label">
-                                                                <input type="checkbox" title="Verify submission checklist">
+                                                                <input type="checkbox" title="Mark ready for bid submission">
                                                                 <span>${item}</span>
                                                             </label>
-                                                            <span class="gepnic-badge-pdf">.pdf</span>
                                                         </div>
                                                     `).join('')}
                                                 </div>
-                                            </td>
-                                            <td style="text-align: center; vertical-align: middle;">
-                                                <span class="gepnic-badge-pdf">.pdf</span>
+                                                ` : `
+                                                <div class="text-xs text-slate-700 py-1">
+                                                    Technical eligibility, GST/PAN, Experience &amp; Turnover proofs as specified in the official bid document.
+                                                </div>
+                                                `}
                                             </td>
                                         </tr>
+                                        ${Number(coversCount) > 1 ? `
                                         <tr>
                                             <td style="text-align: center; font-weight: bold; color: #475569;">2</td>
-                                            <td style="font-weight: 600; color: #0f172a;">Finance</td>
+                                            <td style="font-weight: 600; color: #0f172a;">Financial / Price Bid</td>
                                             <td>
-                                                <div class="gepnic-doc-item">
-                                                    <label class="gepnic-check-label font-bold text-slate-800">
-                                                        <input type="checkbox" title="Verify BOQ submission">
-                                                        <span>BOQ (Bill of Quantities / Price Schedule)</span>
-                                                    </label>
-                                                    <span class="gepnic-badge-xls">.xls</span>
+                                                <div class="text-xs text-slate-700 py-1">
+                                                    Financial Price Bid / BOQ Rate Schedule submitted online on the official government portal.
                                                 </div>
                                             </td>
-                                            <td style="text-align: center; vertical-align: middle;">
-                                                <span class="gepnic-badge-xls">.xls</span>
-                                            </td>
                                         </tr>
+                                        ` : ''}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
 
-                        <!-- 3. Official Document Notice Banner -->
+                        <!-- 3. Official Document Access Banner (Only real clickable links) -->
                         ${officialUrl ? `
                         <div class="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
                             <span class="flex items-center gap-2 font-semibold">
-                                <i class="fa-solid fa-file-shield text-emerald-700"></i>
-                                <span>Official Government Bid Notice & Specifications PDF is available for direct verification.</span>
+                                <i class="fa-solid ${isDirectPdfUrl ? 'fa-file-pdf text-rose-600' : 'fa-globe text-emerald-700'}"></i>
+                                <span>${isDirectPdfUrl ? 'Official Government Bid Document PDF is directly downloadable.' : 'Official Government Procurement Portal link is available for full NIT &amp; annexures.'}</span>
                             </span>
-                            <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition">
-                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
-                                <span>View / Download Bid Document</span>
+                            <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition">
+                                <i class="fa-solid ${isDirectPdfUrl ? 'fa-download' : 'fa-arrow-up-right-from-square'} text-[10px]"></i>
+                                <span>${isDirectPdfUrl ? 'Download Official Bid PDF' : 'Open Official Portal'}</span>
                             </a>
                         </div>
-                        ` : `
-                        <div class="gepnic-warning-banner">
-                            <i class="fa-solid fa-circle-info text-amber-700"></i>
-                            <span>Refer to the official government procurement notice using Tender ID / Ref No for annexure &amp; BOQ downloads.</span>
-                        </div>
-                        `}
+                        ` : ''}
 
                         <!-- 4. Tender Fee Details & EMD Fee Details -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -5340,18 +5333,20 @@ function switchTab(tab) {
                                         <td class="gepnic-val font-mono" colspan="3">${contactLine}</td>
                                     </tr>
                                     ` : ''}
+                                    ${officialUrl || t.boq_url ? `
                                     <tr>
-                                        <td class="gepnic-label">Official NIT Document</td>
-                                        <td class="gepnic-val">
-                                            <span class="gepnic-badge-pdf mr-1">.pdf</span>
-                                            ${officialUrl ? `<a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="font-mono text-indigo-700 hover:underline font-bold">${t.nit_document || 'Official_Bid_Notice.pdf'}</a>` : `<span class="font-mono">${t.nit_document || 'Tendernotice_1.pdf'}</span>`}
+                                        <td class="gepnic-label">Official Notice / Link</td>
+                                        <td class="gepnic-val" ${t.boq_url ? '' : 'colspan="3"'}>
+                                            ${officialUrl ? `<a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition"><i class="fa-solid ${isDirectPdfUrl ? 'fa-file-pdf' : 'fa-arrow-up-right-from-square'}"></i><span>${isDirectPdfUrl ? 'Download Official Bid PDF' : 'Open Official Portal'}</span></a>` : '-'}
                                         </td>
+                                        ${t.boq_url ? `
                                         <td class="gepnic-label">BOQ Price Schedule</td>
                                         <td class="gepnic-val">
-                                            <span class="gepnic-badge-xls mr-1">.xls</span>
-                                            <span class="font-mono">${t.boq_document || 'BOQ.xls'}</span>
+                                            <a href="${t.boq_url}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition"><i class="fa-solid fa-file-excel"></i><span>Download BOQ</span></a>
                                         </td>
+                                        ` : ''}
                                     </tr>
+                                    ` : ''}
                                 </tbody>
                             </table>
                         </div>
@@ -5451,10 +5446,10 @@ function switchTab(tab) {
 
                         ${officialUrl ? `
                             <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-                                <span class="text-[11px] text-teal-200/90 font-medium">Official Government E-Procurement Notification published by inviting authority.</span>
+                                <span class="text-[11px] text-teal-200/90 font-medium">${isDirectPdfUrl ? 'Official Government Bid Document PDF available for direct download.' : 'Official Government E-Procurement Portal link published by inviting authority.'}</span>
                                 <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs transition shadow-lg border border-emerald-300 hover:scale-[1.02]">
-                                    <i class="fa-solid fa-file-pdf text-xs"></i>
-                                    <span>Open Official Bid Notice PDF</span>
+                                    <i class="fa-solid ${isDirectPdfUrl ? 'fa-file-pdf' : 'fa-arrow-up-right-from-square'} text-xs"></i>
+                                    <span>${isDirectPdfUrl ? 'Download Official Bid PDF' : 'Open Official Portal Notice'}</span>
                                 </a>
                             </div>
                         ` : ''}
