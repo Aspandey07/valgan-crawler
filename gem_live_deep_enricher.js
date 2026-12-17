@@ -21,10 +21,17 @@
  *   - Race-safe reload-before-write atomic flush into tenders_db_mass.json
  */
 
-const puppeteer = require('puppeteer');
 const fs = require('fs');
 const path = require('path');
-const { execFileSync } = require('child_process');
+let puppeteer;
+try {
+    puppeteer = require('puppeteer');
+} catch {
+    const p1 = path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'node_modules', 'puppeteer');
+    const p2 = path.join(__dirname, 'tradeos2', 'php_crawler_module', 'node_modules', 'puppeteer');
+    puppeteer = require(fs.existsSync(p1) ? p1 : p2);
+}
+const { execFileSync, execSync } = require('child_process');
 
 let MASS_DB_PATH = path.join(__dirname, 'tradeos2', 'tradeos2', 'php_crawler_module', 'data', 'tenders_db_mass.json');
 if (!fs.existsSync(path.dirname(MASS_DB_PATH))) {
@@ -35,6 +42,10 @@ if (!fs.existsSync(path.dirname(MASS_DB_PATH))) {
 }
 
 const STATE_FILE = path.join(__dirname, 'data', 'gem_live_enricher_state.json');
+const OVERRIDES_FILE = path.join(__dirname, 'data', 'gem_live_enriched_overrides.json');
+const CHROME_LOCK_FILE = process.platform === 'linux'
+    ? '/tmp/tradeos_chrome_enrich.lock'
+    : path.join(__dirname, 'data', '.chrome_enrich.lock');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const jitter = (min, max) => sleep(min + Math.floor(Math.random() * (max - min)));
@@ -415,7 +426,7 @@ function loadState() {
     try {
         if (fs.existsSync(STATE_FILE)) return JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
     } catch {}
-    return { total_enriched: 0, total_with_est_value: 0, total_with_emd: 0, total_with_real_state: 0, cooldown_until: 0 };
+    return { total_enriched: 0, total_with_est_value: 0, total_with_emd: 0, total_with_real_state: 0, cooldown_until: 0, last_pdf_fetch_at: 0 };
 }
 
 function saveState(st) {
@@ -426,6 +437,211 @@ function saveState(st) {
         fs.writeFileSync(tmp, JSON.stringify(st, null, 2), 'utf8');
         fs.renameSync(tmp, STATE_FILE);
     } catch {}
+}
+
+function loadOverrides() {
+    try {
+        if (fs.existsSync(OVERRIDES_FILE)) return JSON.parse(fs.readFileSync(OVERRIDES_FILE, 'utf8'));
+    } catch {}
+    return {};
+}
+
+function saveOverridesMap(updatesObj) {
+    try {
+        fs.mkdirSync(path.dirname(OVERRIDES_FILE), { recursive: true });
+        const current = loadOverrides();
+        for (const [k, v] of Object.entries(updatesObj)) {
+            current[String(k).trim().toUpperCase()] = v;
+        }
+        const tmp = OVERRIDES_FILE + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(current), 'utf8');
+        fs.renameSync(tmp, OVERRIDES_FILE);
+        return current;
+    } catch (e) {
+        console.error('⚠️ Failed saving live enrich overrides:', e.message);
+        return null;
+    }
+}
+
+function isAnotherChromeRunning() {
+    if (process.platform !== 'linux') return false;
+    try {
+        // Use [c]hrome pattern so pgrep never matches its own /bin/sh -c command line
+        const out = execSync('pgrep -f "[c]hrome.*--headless" 2>/dev/null || true', { encoding: 'utf8', timeout: 1500 }).trim();
+        return out.length > 0;
+    } catch {
+        return false;
+    }
+}
+
+function acquireChromeLock(sourceTag = 'enricher') {
+    try {
+        if (fs.existsSync(CHROME_LOCK_FILE)) {
+            const info = JSON.parse(fs.readFileSync(CHROME_LOCK_FILE, 'utf8'));
+            // Expire stale lock after 75s
+            if (info && info.ts && (Date.now() - info.ts) < 75 * 1000) {
+                return false;
+            }
+        }
+        fs.writeFileSync(CHROME_LOCK_FILE, JSON.stringify({ pid: process.pid, source: sourceTag, ts: Date.now() }), 'utf8');
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function releaseChromeLock() {
+    try { if (fs.existsSync(CHROME_LOCK_FILE)) fs.unlinkSync(CHROME_LOCK_FILE); } catch {}
+}
+
+function resolveGemPdfEndpoint(tenderId, rawUrl) {
+    const url = String(rawUrl || '');
+    const m = url.match(/(?:showbidDocument|showradocumentPdf)\/(\d+)/i);
+    if (!m) return null;
+    const isRA = /^GEM\/\d{4}\/R\//i.test(String(tenderId || '')) || /showradocumentPdf/i.test(url);
+    return {
+        bidInternalId: m[1],
+        isRA,
+        pdfUrl: isRA
+            ? `https://bidplus.gem.gov.in/showradocumentPdf/${m[1]}`
+            : `https://bidplus.gem.gov.in/showbidDocument/${m[1]}`
+    };
+}
+
+/**
+ * On-demand single-tender Bid-PDF enricher (1-vCPU & server-policy safe).
+ * Called either from POST /api/tenders/enrich-live (on user click) or from background rotator shift.
+ */
+async function enrichSingleGemTender(tender, opts = {}) {
+    const tid = String(tender?.tender_id || tender?.gov_tender_id || tender?.tender_ref || '').trim();
+    const key = tid.toUpperCase();
+    if (!tid || !/^GEM\/\d{4}\/[BR]\//i.test(tid)) {
+        return { ok: false, unsupported: true, reason: 'Not a direct Bid-PDF procurement record.' };
+    }
+
+    // Fast path: check persistent O(1) override cache first (<2ms)
+    const existingOverrides = loadOverrides();
+    if (existingOverrides[key] && existingOverrides[key]._deep_enriched && !opts.force) {
+        return { ok: true, already_enriched: true, fields: existingOverrides[key] };
+    }
+
+    const endpoint = resolveGemPdfEndpoint(tid, tender.tender_url || tender.detail_url || tender.official_url);
+    if (!endpoint) {
+        return { ok: false, unsupported: true, reason: 'No direct Bid PDF identifier available.' };
+    }
+
+    // Respect polite 31s server cooldown & global cooldown
+    const st = loadState();
+    const now = Date.now();
+    if (st.cooldown_until && now < st.cooldown_until) {
+        const retrySec = Math.max(30, Math.ceil((st.cooldown_until - now) / 1000));
+        return { ok: false, busy: true, retry_after_sec: retrySec, reason: 'Official portal cooldown active. Please retry shortly.' };
+    }
+    const minGapMs = Number(opts.minGapMs ?? 31000);
+    if (st.last_pdf_fetch_at && (now - st.last_pdf_fetch_at) < minGapMs) {
+        const retrySec = Math.ceil((minGapMs - (now - st.last_pdf_fetch_at)) / 1000);
+        return { ok: false, busy: true, retry_after_sec: retrySec, reason: `Polite server pacing active — ready in ${retrySec}s.` };
+    }
+
+    // 1-vCPU safety: never spawn a second headless Chrome while another is active!
+    if (opts.checkExternalChrome !== false && isAnotherChromeRunning()) {
+        return { ok: false, busy: true, retry_after_sec: 20, reason: 'Background sync is finishing a shift — retry in ~20s.' };
+    }
+    if (!acquireChromeLock(opts.sourceTag || 'on_demand')) {
+        return { ok: false, busy: true, retry_after_sec: 15, reason: 'Another detail fetch is currently in progress.' };
+    }
+
+    const tmpPdf = path.join('/tmp', `gem_bid_${process.pid}_${endpoint.bidInternalId}_${Date.now()}.pdf`);
+    const profileDir = path.join('/tmp', `gem_live_enricher_prof_${process.pid}_${Date.now()}`);
+    let browser = null;
+
+    try {
+        st.last_pdf_fetch_at = Date.now();
+        saveState(st);
+
+        browser = await puppeteer.launch({
+            headless: 'new',
+            executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)),
+            ...(process.platform === 'linux' ? { userDataDir: profileDir } : {}),
+            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
+        });
+        const page = await browser.newPage();
+        await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36');
+        await page.goto('https://bidplus.gem.gov.in/all-bids', { waitUntil: 'networkidle2', timeout: 35000 });
+
+        const resp = await page.evaluate(async (targetPdfUrl) => {
+            const r = await fetch(targetPdfUrl, { credentials: 'include' });
+            const ct = (r.headers.get('content-type') || '').toLowerCase();
+            if (r.status === 403 || r.status === 429 || r.status === 503) {
+                return { status: r.status, rateLimited: true };
+            }
+            if (!r.ok || !ct.includes('pdf')) {
+                return { status: r.status, ct, ok: false };
+            }
+            const ab = await r.arrayBuffer();
+            const bytes = new Uint8Array(ab);
+            if (bytes.length > 6 * 1024 * 1024) return { status: 200, ok: false, tooLarge: true };
+            let bin = '';
+            const chunk = 8192;
+            for (let p = 0; p < bytes.length; p += chunk) {
+                bin += String.fromCharCode.apply(null, bytes.subarray(p, p + chunk));
+            }
+            return { status: 200, ok: true, len: bytes.length, b64: btoa(bin) };
+        }, endpoint.pdfUrl);
+
+        if (resp.rateLimited || (!resp.ok && String(resp.ct || '').includes('html'))) {
+            st.cooldown_until = Date.now() + 15 * 60 * 1000;
+            saveState(st);
+            return { ok: false, rateLimited: true, busy: true, retry_after_sec: 120, reason: 'Official portal temporarily throttled PDF downloads.' };
+        }
+
+        if (!resp.ok || !resp.b64) {
+            return { ok: false, unavailable: true, reason: 'Official Bid PDF is currently unavailable on the portal.' };
+        }
+
+        fs.writeFileSync(tmpPdf, Buffer.from(resp.b64, 'base64'));
+        const pdfText = execFileSync('pdftotext', ['-layout', tmpPdf, '-'], {
+            encoding: 'utf8',
+            timeout: 12000,
+            maxBuffer: 8 * 1024 * 1024
+        });
+        const parsed = parseGemBidPdfText(pdfText);
+        if (!parsed) {
+            return { ok: false, unavailable: true, reason: 'Bid PDF had no extractable text.' };
+        }
+
+        const cleanFields = {};
+        for (const [k, v] of Object.entries(parsed)) {
+            if (k.startsWith('_')) continue;
+            if (v !== undefined && v !== null && v !== '') cleanFields[k] = v;
+        }
+        if (parsed._rich_specs_summary) {
+            cleanFields.work_description = `${tender.title || tender.work_title || 'Government Procurement'} — ${parsed._rich_specs_summary}`;
+        }
+        cleanFields.tender_url = endpoint.pdfUrl;
+        cleanFields.detail_url = endpoint.pdfUrl;
+        cleanFields._deep_enriched = true;
+        cleanFields._deep_enriched_at = new Date().toISOString();
+
+        saveOverridesMap({ [key]: cleanFields });
+
+        st.total_enriched = (st.total_enriched || 0) + 1;
+        if (cleanFields.estimate_value > 0) st.total_with_est_value = (st.total_with_est_value || 0) + 1;
+        if (cleanFields.emd_amount > 0) st.total_with_emd = (st.total_with_emd || 0) + 1;
+        if (cleanFields.state && cleanFields.state !== 'National') st.total_with_real_state = (st.total_with_real_state || 0) + 1;
+        st.cooldown_until = 0;
+        st.last_pdf_fetch_at = Date.now();
+        saveState(st);
+
+        return { ok: true, enriched: true, fields: cleanFields };
+    } catch (err) {
+        return { ok: false, error: err.message.slice(0, 120) };
+    } finally {
+        if (browser) { try { await browser.close(); } catch {} }
+        try { if (fs.existsSync(tmpPdf)) fs.unlinkSync(tmpPdf); } catch {}
+        if (process.platform === 'linux') { try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {} }
+        releaseChromeLock();
+    }
 }
 
 async function runDeepEnrichmentShift() {
@@ -454,28 +670,25 @@ async function runDeepEnrichmentShift() {
         return;
     }
 
-    // Pick newest un-enriched GeM Live /B/ tenders that have a showbidDocument/<id> URL
-    // (Skip /R/ Reverse Auctions on showbidDocument — they use a separate RA PDF endpoint)
-    // Polite cadence: 1 clean PDF per browser visit, spaced 32s+ apart (respecting server Max-Age=30)
+    const overrides = loadOverrides();
     const MAX_PER_SHIFT = Number(process.env.ENRICH_BATCH_SIZE || 3);
     const MAX_SHIFT_MS = 165 * 1000;
     const shiftStart = Date.now();
 
+    // Prioritize Page 1-5 newest un-enriched civil /B/ tenders first so landing screen records are rich immediately!
     const primaryCandidates = [];
     const defenceCandidates = [];
     for (const t of dbArr) {
         if (!t || t._deep_enriched) continue;
-        const tid = String(t.tender_id || '');
+        const tid = String(t.tender_id || '').trim();
         if (!/^GEM\/\d{4}\/B\//i.test(tid)) continue;
-        const url = String(t.detail_url || t.tender_url || '');
-        const m = url.match(/showbidDocument\/(\d+)/i);
-        if (!m) continue;
-        const entry = { tender_id: tid, bid_internal_id: m[1], title: t.title || '' };
-        // Prioritize civil/non-masked ministries first so unmasked locations, pincodes, EMD & estimates populate fastest
+        if (overrides[tid.toUpperCase()]?._deep_enriched) continue;
+        const ep = resolveGemPdfEndpoint(tid, t.detail_url || t.tender_url);
+        if (!ep) continue;
         if (/Ministry of Defence|Department of Military Affairs/i.test(String(t.org_chain || t.organization || ''))) {
-            if (defenceCandidates.length < MAX_PER_SHIFT) defenceCandidates.push(entry);
+            if (defenceCandidates.length < MAX_PER_SHIFT) defenceCandidates.push(t);
         } else {
-            primaryCandidates.push(entry);
+            primaryCandidates.push(t);
             if (primaryCandidates.length >= MAX_PER_SHIFT) break;
         }
     }
@@ -486,138 +699,48 @@ async function runDeepEnrichmentShift() {
         return;
     }
 
-    console.log(`🎯 Selected ${candidates.length} newest un-enriched GeM Live /B/ tenders for Bid-PDF extraction.`);
+    console.log(`🎯 Selected ${candidates.length} Page-1 priority un-enriched GeM Live /B/ tenders.`);
 
-    const enrichedById = new Map();
-    let estCount = 0, emdCount = 0, stateCount = 0, rateLimited = false;
-
+    let doneCount = 0, estCount = 0, emdCount = 0, stateCount = 0;
     for (let i = 0; i < candidates.length; i++) {
         if ((Date.now() - shiftStart) >= MAX_SHIFT_MS) break;
-        const c = candidates[i];
-        const tmpPdf = path.join('/tmp', `gem_bid_${process.pid}_${c.bid_internal_id}.pdf`);
-        const profileDir = path.join('/tmp', `gem_live_enricher_prof_${process.pid}_${i}_${Date.now()}`);
-        let browser = null;
-        try {
-            browser = await puppeteer.launch({
-                headless: 'new',
-                executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : (fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)),
-                ...(process.platform === 'linux' ? { userDataDir: profileDir } : {}),
-                args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
-            });
-            const page = await browser.newPage();
-            await page.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36');
-            await page.goto('https://bidplus.gem.gov.in/all-bids', { waitUntil: 'networkidle2', timeout: 40000 });
-
-            const resp = await page.evaluate(async (bidId) => {
-                const r = await fetch('https://bidplus.gem.gov.in/showbidDocument/' + bidId, { credentials: 'include' });
-                const ct = (r.headers.get('content-type') || '').toLowerCase();
-                if (r.status === 403 || r.status === 429 || r.status === 503) {
-                    return { status: r.status, rateLimited: true };
-                }
-                if (!r.ok || !ct.includes('pdf')) {
-                    return { status: r.status, ct, ok: false };
-                }
-                const ab = await r.arrayBuffer();
-                const bytes = new Uint8Array(ab);
-                if (bytes.length > 6 * 1024 * 1024) return { status: 200, ok: false, tooLarge: true };
-                let bin = '';
-                const chunk = 8192;
-                for (let p = 0; p < bytes.length; p += chunk) {
-                    bin += String.fromCharCode.apply(null, bytes.subarray(p, p + chunk));
-                }
-                return { status: 200, ok: true, len: bytes.length, b64: btoa(bin) };
-            }, c.bid_internal_id);
-
-            if (resp.rateLimited || (!resp.ok && String(resp.ct || '').includes('html'))) {
-                console.log(`🛡️ Server guard (${resp.status || 'HTML'}). Stopping shift politely & entering 30m cooldown.`);
-                rateLimited = true;
-                st.cooldown_until = Date.now() + 30 * 60 * 1000;
-                break;
-            }
-
-            if (resp.ok && resp.b64) {
-                fs.writeFileSync(tmpPdf, Buffer.from(resp.b64, 'base64'));
-                const pdfText = execFileSync('pdftotext', ['-layout', tmpPdf, '-'], {
-                    encoding: 'utf8',
-                    timeout: 12000,
-                    maxBuffer: 8 * 1024 * 1024
-                });
-                const parsed = parseGemBidPdfText(pdfText);
-                if (parsed) {
-                    enrichedById.set(c.tender_id, parsed);
-                    if (parsed.estimate_value > 0) estCount++;
-                    if (parsed.emd_amount > 0) emdCount++;
-                    if (parsed.state && parsed.state !== 'National') stateCount++;
-                    console.log(`  ✅ [${i + 1}/${candidates.length}] ${c.tender_id} | Est:${parsed.estimate_value || '-'} | EMD:${parsed.emd_amount || '-'} | ePBG:${parsed.epbg_percentage || '-'}% | State:${parsed.state || '-'} | Pin:${parsed.pincode || '-'} | Open:${parsed.bid_opening_date || '-'} | Docs:${(parsed.required_documents || []).length}`);
-                }
-            } else {
-                enrichedById.set(c.tender_id, { _pdf_unavailable: true });
-            }
-        } catch (err) {
-            console.log(`  ⚠️ [${i + 1}/${candidates.length}] ${c.tender_id} skipped: ${err.message.slice(0, 70)}`);
-        } finally {
-            if (browser) { try { await browser.close(); } catch {} }
-            try { if (fs.existsSync(tmpPdf)) fs.unlinkSync(tmpPdf); } catch {}
-            if (process.platform === 'linux') { try { fs.rmSync(profileDir, { recursive: true, force: true }); } catch {} }
+        const t = candidates[i];
+        const res = await enrichSingleGemTender(t, { minGapMs: 31000, checkExternalChrome: false, sourceTag: 'rotator_shift' });
+        if (res.ok && res.fields) {
+            doneCount++;
+            if (res.fields.estimate_value > 0) estCount++;
+            if (res.fields.emd_amount > 0) emdCount++;
+            if (res.fields.state && res.fields.state !== 'National') stateCount++;
+            console.log(`  ✅ [${i + 1}/${candidates.length}] ${t.tender_id} | Est:${res.fields.estimate_value || '-'} | EMD:${res.fields.emd_amount || '-'} | ePBG:${res.fields.epbg_percentage || '-'}% | State:${res.fields.state || '-'} | Pin:${res.fields.pincode || '-'} | Open:${res.fields.bid_opening_date || '-'}`);
+        } else if (res.rateLimited) {
+            console.log(`  🛡️ Rate guard triggered. Stopping shift cleanly.`);
+            break;
+        } else {
+            console.log(`  ⚠️ [${i + 1}/${candidates.length}] ${t.tender_id} skipped: ${res.reason || res.error || 'unavailable'}`);
         }
-        // Respect server Max-Age=30 between PDF downloads (low CPU sleep)
         if (i + 1 < candidates.length && (Date.now() - shiftStart) < (MAX_SHIFT_MS - 35000)) {
-            await jitter(31000, 35000);
+            await jitter(31500, 35000);
         }
     }
 
-    if (enrichedById.size > 0) {
-        // Race-safe reload before writing back to tenders_db_mass.json
-        let freshDb = [];
-        try {
-            const parsed = JSON.parse(fs.readFileSync(MASS_DB_PATH, 'utf8'));
-            freshDb = Array.isArray(parsed) ? parsed : Object.values(parsed);
-        } catch (e) {
-            console.error('❌ Failed reloading mass DB for flush:', e.message);
-            return;
-        }
-
-        let updatedCount = 0;
-        for (const t of freshDb) {
-            if (!t || !enrichedById.has(t.tender_id)) continue;
-            const enr = enrichedById.get(t.tender_id);
-            if (!enr._pdf_unavailable) {
-                for (const [k, v] of Object.entries(enr)) {
-                    if (k.startsWith('_')) continue;
-                    if (v !== undefined && v !== null && v !== '') {
-                        t[k] = v;
-                    }
-                }
-                if (enr._rich_specs_summary) {
-                    t.work_description = `${t.title || t.work_title || 'Government Procurement'} — ${enr._rich_specs_summary}`;
-                }
-            }
-            if (t.detail_url && !t.tender_url) t.tender_url = t.detail_url;
-            t._deep_enriched = true;
-            t._deep_enriched_at = new Date().toISOString();
-            updatedCount++;
-        }
-
-        const tmpDb = MASS_DB_PATH + '.tmp';
-        fs.writeFileSync(tmpDb, JSON.stringify(freshDb), 'utf8');
-        fs.renameSync(tmpDb, MASS_DB_PATH);
-
-        st.total_enriched = (st.total_enriched || 0) + updatedCount;
-        st.total_with_est_value = (st.total_with_est_value || 0) + estCount;
-        st.total_with_emd = (st.total_with_emd || 0) + emdCount;
-        st.total_with_real_state = (st.total_with_real_state || 0) + stateCount;
-        if (!rateLimited) st.cooldown_until = 0;
-        saveState(st);
-
-        console.log(`💾 Flushing ${updatedCount} deep-enriched GeM Live tenders (EstVal: ${estCount}, EMD: ${emdCount}, RealState: ${stateCount}) | Lifetime enriched: ${st.total_enriched}`);
-    } else if (rateLimited) {
-        saveState(st);
-    }
+    const latestSt = loadState();
+    console.log(`💾 Shift complete: ${doneCount} enriched (EstVal: ${estCount}, EMD: ${emdCount}, RealState: ${stateCount}) | Lifetime enriched: ${latestSt.total_enriched}`);
 }
 
-runDeepEnrichmentShift()
-    .then(() => process.exit(0))
-    .catch((e) => {
-        console.error('💥 Enricher error:', e.message);
-        process.exit(1);
-    });
+if (require.main === module) {
+    runDeepEnrichmentShift()
+        .then(() => process.exit(0))
+        .catch((e) => {
+            console.error('💥 Enricher error:', e.message);
+            process.exit(1);
+        });
+}
+
+module.exports = {
+    parseGemBidPdfText,
+    enrichSingleGemTender,
+    detectStateFromTextOrPin,
+    loadOverrides,
+    saveOverridesMap,
+    OVERRIDES_FILE
+};

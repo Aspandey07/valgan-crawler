@@ -992,6 +992,65 @@ app.get('/api/tenders/detail', (req, res) => {
     res.json({ tender: { ...match, _locked: false } });
 });
 
+// On-Demand Real-Time Live Bid-PDF Deep Enrichment (1-vCPU & server-policy safe)
+const inFlightLiveEnrichments = new Map();
+app.post('/api/tenders/enrich-live', async (req, res) => {
+    try {
+        const { tender_id, tender: clientTender } = req.body || {};
+        const tid = String(tender_id || clientTender?.tender_id || clientTender?.gov_tender_id || '').trim();
+        if (!tid) return res.status(400).json({ ok: false, error: 'tender_id is required' });
+
+        // Resolve full record from storage (fast-path RAM/disk) or fallback to clientTender
+        let record = (storage.getTenderById ? (storage.getTenderById('all_active', tid) || storage.getTenderById('closed', tid)) : null);
+        if (!record) {
+            const qRes = storage.query({ type: 'all_active', search: tid, page: 1, limit: 5 });
+            const items = qRes.items || qRes.data || [];
+            record = items.find(x => String(x.tender_id || '').toUpperCase() === tid.toUpperCase()) || clientTender;
+        }
+        if (!record) {
+            return res.status(404).json({ ok: false, error: 'Tender not found' });
+        }
+
+        // Instant hit if already enriched!
+        if (record._deep_enriched) {
+            return res.json({ ok: true, already_enriched: true, tender: record });
+        }
+
+        const key = tid.toUpperCase();
+        if (inFlightLiveEnrichments.has(key)) {
+            const shared = await inFlightLiveEnrichments.get(key);
+            return res.json(shared);
+        }
+
+        const { enrichSingleGemTender } = require('./gem_live_deep_enricher');
+        const promise = (async () => {
+            const result = await enrichSingleGemTender(record, { sourceTag: 'on_demand_click' });
+            if (result.ok && result.fields) {
+                const merged = { ...record, ...result.fields };
+                return { ok: true, enriched: !result.already_enriched, already_enriched: !!result.already_enriched, tender: merged };
+            }
+            return {
+                ok: false,
+                busy: !!result.busy,
+                unsupported: !!result.unsupported,
+                retry_after_sec: result.retry_after_sec || 0,
+                reason: result.reason || result.error || 'Could not load Bid PDF details right now.'
+            };
+        })();
+
+        inFlightLiveEnrichments.set(key, promise);
+        try {
+            const payload = await promise;
+            return res.json(payload);
+        } finally {
+            inFlightLiveEnrichments.delete(key);
+        }
+    } catch (e) {
+        console.error('[ENRICH-LIVE ERR]', e.message);
+        return res.status(500).json({ ok: false, error: 'Live detail enrichment failed.' });
+    }
+});
+
 // Trigger crawler for any zone or awarded (Admin Only)
 app.post('/api/crawl/trigger', requireAdmin, async (req, res) => {
     const { type = 'awarded', pages = 1, unit } = req.body;

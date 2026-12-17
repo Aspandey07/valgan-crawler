@@ -6,6 +6,7 @@ const AWARDED_DB = path.join(DATA_DIR, 'awarded_tenders.json');
 const AWARDED_STREAM_DB = path.join(DATA_DIR, 'awarded_tenders_stream.jsonl');
 const AWARDED_KEYS_FILE = path.join(DATA_DIR, 'awarded_keys.json');
 const AWARDED_ENRICHED_FILE = path.join(DATA_DIR, 'awarded_enriched_overrides.json');
+const LIVE_ENRICHED_FILE = path.join(DATA_DIR, 'gem_live_enriched_overrides.json');
 const EXPIRED_ARCHIVE_DB = path.join(DATA_DIR, 'expired_tenders_archive.jsonl');
 const CONTRACTORS_FILE = path.join(DATA_DIR, 'contractor_profiles.json');
 const SOURCE_REPORT_FILE = path.join(DATA_DIR, 'verified_source_report.json');
@@ -69,6 +70,33 @@ function getAwardedEnrichedOverrides() {
     }
 }
 
+let liveEnrichedCache = null;
+let liveEnrichedMtime = 0;
+function getLiveEnrichedOverrides() {
+    try {
+        if (!fs.existsSync(LIVE_ENRICHED_FILE)) return null;
+        const st = fs.statSync(LIVE_ENRICHED_FILE);
+        if (liveEnrichedCache && liveEnrichedMtime === st.mtimeMs) return liveEnrichedCache;
+        liveEnrichedCache = JSON.parse(fs.readFileSync(LIVE_ENRICHED_FILE, 'utf8'));
+        liveEnrichedMtime = st.mtimeMs;
+        return liveEnrichedCache;
+    } catch (e) {
+        return liveEnrichedCache;
+    }
+}
+
+function applyLiveOverrideIfPresent(t) {
+    if (!t || typeof t !== 'object') return t;
+    const liveOverrides = getLiveEnrichedOverrides();
+    if (!liveOverrides) return t;
+    const key = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim().toUpperCase();
+    const ov = key ? liveOverrides[key] : null;
+    if (ov && typeof ov === 'object') {
+        Object.assign(t, ov);
+    }
+    return t;
+}
+
 // Ensure every tender carries verified official government portal URLs
 function enrichOfficialUrls(t, isAwarded = false) {
     if (!t || typeof t !== 'object') return t;
@@ -121,6 +149,14 @@ function enrichOfficialUrls(t, isAwarded = false) {
             t.source = 'Authorized Govt Procurement Registry';
         }
     } else {
+        const liveOverrides = getLiveEnrichedOverrides();
+        if (liveOverrides) {
+            const key = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim().toUpperCase();
+            const ov = key ? liveOverrides[key] : null;
+            if (ov && typeof ov === 'object') {
+                Object.assign(t, ov);
+            }
+        }
         const url = t.detail_url || t.tender_url || t.official_url || '';
         if (url) {
             t.tender_url = t.tender_url || url;
@@ -1264,16 +1300,16 @@ const storage = {
             if (baseHits.length > 0) return baseHits[0];
         } else if (type === 'closed') {
             getLatestClosedTenders(RAM_FRONT_LIMIT);
-            if (latestClosedMap.has(cleanId)) return latestClosedMap.get(cleanId);
+            if (latestClosedMap.has(cleanId)) return applyLiveOverrideIfPresent(latestClosedMap.get(cleanId));
             const closedHits = scanJsonFileForMatches(EXPIRED_ARCHIVE_DB, cleanId, {}, 1, false);
-            if (closedHits.length > 0) return closedHits[0];
+            if (closedHits.length > 0) return applyLiveOverrideIfPresent(closedHits[0]);
         } else {
             getLatestActiveTenders(RAM_FRONT_LIMIT);
-            if (latestActiveMap.has(cleanId)) return latestActiveMap.get(cleanId);
+            if (latestActiveMap.has(cleanId)) return applyLiveOverrideIfPresent(latestActiveMap.get(cleanId));
             const liveHits = searchLiveDisk('all_active', cleanId, {}, 1);
-            if (liveHits.length > 0) return liveHits[0];
+            if (liveHits.length > 0) return applyLiveOverrideIfPresent(liveHits[0]);
             getLatestClosedTenders(RAM_FRONT_LIMIT);
-            if (latestClosedMap.has(cleanId)) return latestClosedMap.get(cleanId);
+            if (latestClosedMap.has(cleanId)) return applyLiveOverrideIfPresent(latestClosedMap.get(cleanId));
         }
         return null;
     },
@@ -1591,6 +1627,9 @@ const storage = {
         const validPage = Math.max(1, Math.min(page, totalPages));
         const start = (validPage - 1) * limit;
         const items = list.slice(start, start + limit);
+        if (!isAwardedType && type !== 'organisations') {
+            for (const it of items) applyLiveOverrideIfPresent(it);
+        }
 
         return {
             type,

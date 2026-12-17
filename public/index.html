@@ -4886,9 +4886,98 @@ function switchTab(tab) {
             if (toggleGroup) toggleGroup.classList.remove('hidden');
             setModalSubView('official');
             document.getElementById('deepModal').classList.remove('hidden');
+            const detailMode = (masterMode === 'closed' || currentTab === 'closed' || t._is_closed) ? 'closed' : 'live';
             if (typeof initModalAiSection === 'function') {
-                const detailMode = (masterMode === 'closed' || currentTab === 'closed' || t._is_closed) ? 'closed' : 'live';
                 initModalAiSection(t, detailMode);
+            }
+            // Auto-fetch full official Bid PDF details on click if not yet enriched
+            if (typeof triggerLiveTenderDeepFetch === 'function') {
+                triggerLiveTenderDeepFetch(t, detailMode, false);
+            }
+        }
+
+        let liveDeepFetchSeq = 0;
+        async function triggerLiveTenderDeepFetch(t, detailMode = 'live', isManualRetry = false) {
+            if (!t || t._deep_enriched) return;
+            const tid = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim();
+            const url = String(t.tender_url || t.detail_url || '');
+            const hasDirectBidPdf = /(?:showbidDocument|showradocumentPdf)\/\d+/i.test(url);
+            if (!tid || !hasDirectBidPdf) return;
+
+            const bar = document.getElementById('liveDeepFetchBar');
+            const reqSeq = ++liveDeepFetchSeq;
+            if (bar) {
+                bar.className = 'no-print bg-indigo-50 border border-indigo-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900 mb-3';
+                bar.innerHTML = `
+                    <span class="flex items-center gap-2 font-semibold">
+                        <i class="fa-solid fa-spinner fa-spin text-indigo-600"></i>
+                        <span>Fetching full official Bid PDF details (EMD, ePBG, Pincode, Consignee, Eligibility &amp; Docs)...</span>
+                    </span>
+                    <span class="text-[11px] font-bold text-indigo-600">~6–8 sec</span>
+                `;
+            }
+
+            try {
+                const resp = await fetch('/api/tenders/enrich-live', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ tender_id: tid, tender: t })
+                });
+                const data = await resp.json();
+                // Ignore if user already opened a different tender
+                if (reqSeq !== liveDeepFetchSeq) return;
+
+                if (data && data.ok && data.tender) {
+                    Object.assign(t, data.tender);
+                    if (typeof currentModalTender === 'object' && currentModalTender && (currentModalTender.tender_id === tid || currentModalTender.gov_tender_id === tid)) {
+                        Object.assign(currentModalTender, data.tender);
+                    }
+                    // Also sync matching record in current page table array if present
+                    if (Array.isArray(allTenders)) {
+                        const idx = allTenders.findIndex(x => x && (x.tender_id === tid || x.gov_tender_id === tid));
+                        if (idx >= 0) Object.assign(allTenders[idx], data.tender);
+                    }
+                    renderModalActiveContent(t, typeof currentModalSubView === 'string' ? currentModalSubView : 'official');
+                    const freshBar = document.getElementById('liveDeepFetchBar');
+                    if (freshBar) {
+                        freshBar.className = 'no-print bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2 flex items-center justify-between gap-2 text-xs text-emerald-900 mb-3';
+                        freshBar.innerHTML = `
+                            <span class="flex items-center gap-2 font-bold">
+                                <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                                <span>100% Official Bid PDF Details Verified &amp; Saved</span>
+                            </span>
+                            <span class="text-[11px] font-semibold text-emerald-700">Cached for instant view</span>
+                        `;
+                    }
+                    if (typeof initModalAiSection === 'function') {
+                        initModalAiSection(t, detailMode);
+                    }
+                } else if (data && data.busy) {
+                    const sec = data.retry_after_sec || 20;
+                    if (bar) {
+                        bar.className = 'no-print bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 mb-3';
+                        bar.innerHTML = `
+                            <span class="flex items-center gap-2 font-semibold">
+                                <i class="fa-solid fa-clock text-amber-600"></i>
+                                <span>${data.reason || 'Official portal pacing active'} — click to fetch full Bid PDF details.</span>
+                            </span>
+                            <button type="button" onclick="triggerLiveTenderDeepFetch(currentModalTender, '${detailMode}', true)" class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition">
+                                <i class="fa-solid fa-rotate mr-1"></i>Load Full Details (${sec}s)
+                            </button>
+                        `;
+                    }
+                } else if (bar) {
+                    if (isManualRetry) {
+                        bar.className = 'no-print bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 text-xs text-slate-600 mb-3';
+                        bar.innerHTML = `<i class="fa-solid fa-circle-info mr-1.5"></i>${(data && data.reason) || 'Full Bid PDF details are currently unavailable on the official server. Use Download Bid PDF below.'}`;
+                    } else {
+                        bar.classList.add('hidden');
+                    }
+                }
+            } catch (err) {
+                if (reqSeq === liveDeepFetchSeq && bar) {
+                    bar.classList.add('hidden');
+                }
             }
         }
 
@@ -4971,6 +5060,7 @@ function switchTab(tab) {
             if (view === 'official') {
                 // Exact Authorized Govt Specification Sheet (Matches User's Official Notice Screenshot 100%)
                 modalBody.innerHTML = `
+                    <div id="liveDeepFetchBar" class="hidden"></div>
                     <div class="gepnic-container space-y-3">
                         <!-- Top Quick Action Strip -->
                         <div class="no-print bg-slate-900 text-white rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 border border-slate-700 shadow-sm">
@@ -5418,6 +5508,7 @@ function switchTab(tab) {
             } else {
                 // Modern Executive Intelligence View
                 modalBody.innerHTML = `
+                    <div id="liveDeepFetchBar" class="hidden"></div>
                     <!-- Header Card -->
                     <div class="bg-gradient-to-r from-teal-950 via-slate-900 to-indigo-950 text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-teal-500/30 relative overflow-hidden">
                         <div class="flex flex-wrap items-center justify-between gap-3 mb-2.5">
