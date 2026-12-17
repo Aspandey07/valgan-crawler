@@ -26,14 +26,16 @@ const nodeModulesPath = path.join(CRAWLER_DIR, 'node_modules');
 // spawned with Linux `nice -n 15` so `tradeos_web` always has top priority,
 // and generous CPU cool-down pauses between Chrome shifts to keep sustained CPU < 25%.
 const CRAWLERS = [
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 90 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 85 * 1000 },
+    { name: 'GeM Live Deep PDF Enricher', script: path.join(__dirname, 'gem_live_deep_enricher.js'), durationMs: 3 * 60 * 1000, cooldownMs: 80 * 1000 },
     { name: 'All-India State NG-GePNIC JSON', script: path.join(__dirname, 'state_ng_gepnic_harvester.js'), durationMs: 90 * 1000, cooldownMs: 25 * 1000 },
-    { name: 'GeM Awarded Harvester', script: path.join(__dirname, 'gem_state_awarded_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 90 * 1000 },
+    { name: 'GeM Awarded Harvester', script: path.join(__dirname, 'gem_state_awarded_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 85 * 1000 },
     { name: 'NIC Primary Public Feeds (eprocure/etenders)', script: path.join(__dirname, 'nic_primary_harvester.js'), durationMs: 75 * 1000, cooldownMs: 25 * 1000 },
-    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 90 * 1000 },
+    { name: 'GeM Live Harvester', script: path.join(__dirname, 'gem_live_harvester.js'), durationMs: 3.5 * 60 * 1000, cooldownMs: 85 * 1000 },
+    { name: 'GeM Live Deep PDF Enricher', script: path.join(__dirname, 'gem_live_deep_enricher.js'), durationMs: 3 * 60 * 1000, cooldownMs: 80 * 1000 },
     { name: 'PSU Direct Portals (BHEL/GAIL/ISRO/SPMCIL/EIL/BPCL)', script: path.join(__dirname, 'psu_state_direct_harvester.js'), durationMs: 2.5 * 60 * 1000, cooldownMs: 30 * 1000 },
     { name: 'Bihar Live Nextenders', script: path.join(CRAWLER_DIR, 'bihar_crawler.js'), durationMs: 2 * 60 * 1000, cooldownMs: 75 * 1000 },
-    { name: 'Awarded Value Enricher', script: path.join(__dirname, 'awarded_value_enricher.js'), durationMs: 2.5 * 60 * 1000, cooldownMs: 90 * 1000 }
+    { name: 'Awarded Value Enricher', script: path.join(__dirname, 'awarded_value_enricher.js'), durationMs: 2.5 * 60 * 1000, cooldownMs: 85 * 1000 }
 ];
 
 // Legacy NIC State Zones (currently maintenance/CAPTCHA-gated): checked periodically every 8 full cycles (~75-90 mins)
@@ -117,7 +119,8 @@ async function runShift(crawler) {
                     line.includes('New Tenders') || line.includes('Page') || line.includes('Cycle') || 
                     line.includes('Session Start') || line.includes('DB Initialized') || line.includes('Harvesting:') ||
                     line.includes('Flushing') || line.includes('Success!') || line.includes('LIVE_OK') || line.includes('Finished in') ||
-                    line.includes('GeM Ongoing:') || line.includes('Starting Slice') || line.includes('Cooldown')) {
+                    line.includes('GeM Ongoing:') || line.includes('Starting Slice') || line.includes('Cooldown') ||
+                    line.includes('Enriched') || line.includes('Deep-Enrich') || line.includes('Batch done')) {
                     const cleanMsg = line.slice(0, 140);
                     lastProgressMessage = `[${crawler.name}] ${cleanMsg}`;
                     persistRotatorStatus({ last_progress: lastProgressMessage });
@@ -140,7 +143,7 @@ async function runShift(crawler) {
                     spawn('taskkill', ['/pid', child.pid, '/f', '/t']);
                 } else {
                     // Kill entire descendant tree including any grandchild headless chrome processes
-                    spawn('sh', ['-c', `pkill -9 -P ${child.pid} 2>/dev/null || true; pkill -9 -f "chrome.*--headless" 2>/dev/null || true; rm -rf /tmp/gem_live_prof_* /tmp/gem_awarded_prof_* 2>/dev/null || true`]);
+                    spawn('sh', ['-c', `pkill -9 -P ${child.pid} 2>/dev/null || true; pkill -9 -f "chrome.*--headless" 2>/dev/null || true; rm -rf /tmp/gem_live_prof_* /tmp/gem_awarded_prof_* /tmp/gem_live_enricher_prof_* /tmp/gem_bid_*.pdf 2>/dev/null || true`]);
                     try { child.kill('SIGKILL'); } catch(e){}
                 }
             } catch(e) {}

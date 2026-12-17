@@ -58,20 +58,38 @@ function buildGemLiveSlices() {
 const GEM_LIVE_SLICES = buildGemLiveSlices();
 
 const STATE_KEYWORDS = [
-    ['maharashtra', 'Maharashtra'], ['mumbai', 'Maharashtra'], ['pune', 'Maharashtra'],
-    ['uttar pradesh', 'Uttar Pradesh'], ['lucknow', 'Uttar Pradesh'], ['noida', 'Uttar Pradesh'],
-    ['bihar', 'Bihar'], ['patna', 'Bihar'],
-    ['west bengal', 'West Bengal'], ['kolkata', 'West Bengal'],
-    ['gujarat', 'Gujarat'], ['ahmedabad', 'Gujarat'],
-    ['rajasthan', 'Rajasthan'], ['jaipur', 'Rajasthan'],
-    ['madhya pradesh', 'Madhya Pradesh'], ['bhopal', 'Madhya Pradesh'],
-    ['karnataka', 'Karnataka'], ['bengaluru', 'Karnataka'],
-    ['tamil nadu', 'Tamil Nadu'], ['chennai', 'Tamil Nadu'],
-    ['delhi', 'Delhi'], ['haryana', 'Haryana'], ['punjab', 'Punjab'],
-    ['odisha', 'Odisha'], ['telangana', 'Telangana'], ['hyderabad', 'Telangana'],
-    ['andhra pradesh', 'Andhra Pradesh'], ['kerala', 'Kerala'],
-    ['jharkhand', 'Jharkhand'], ['chhattisgarh', 'Chhattisgarh'],
-    ['uttarakhand', 'Uttarakhand'], ['assam', 'Assam']
+    ['maharashtra', 'Maharashtra'], ['mumbai', 'Maharashtra'], ['pune', 'Maharashtra'], ['nagpur', 'Maharashtra'], ['nashik', 'Maharashtra'], ['thane', 'Maharashtra'],
+    ['uttar pradesh', 'Uttar Pradesh'], ['lucknow', 'Uttar Pradesh'], ['noida', 'Uttar Pradesh'], ['kanpur', 'Uttar Pradesh'], ['varanasi', 'Uttar Pradesh'], ['prayagraj', 'Uttar Pradesh'], ['ghaziabad', 'Uttar Pradesh'], ['agra', 'Uttar Pradesh'], ['meerut', 'Uttar Pradesh'],
+    ['bihar', 'Bihar'], ['patna', 'Bihar'], ['muzaffarpur', 'Bihar'], ['bhagalpur', 'Bihar'], ['gaya', 'Bihar'],
+    ['west bengal', 'West Bengal'], ['kolkata', 'West Bengal'], ['howrah', 'West Bengal'], ['durgapur', 'West Bengal'], ['siliguri', 'West Bengal'], ['kharagpur', 'West Bengal'],
+    ['gujarat', 'Gujarat'], ['ahmedabad', 'Gujarat'], ['vadodara', 'Gujarat'], ['surat', 'Gujarat'], ['rajkot', 'Gujarat'], ['gandhinagar', 'Gujarat'],
+    ['rajasthan', 'Rajasthan'], ['jaipur', 'Rajasthan'], ['jodhpur', 'Rajasthan'], ['udaipur', 'Rajasthan'], ['kota', 'Rajasthan'], ['ajmer', 'Rajasthan'],
+    ['madhya pradesh', 'Madhya Pradesh'], ['bhopal', 'Madhya Pradesh'], ['indore', 'Madhya Pradesh'], ['jabalpur', 'Madhya Pradesh'], ['gwalior', 'Madhya Pradesh'],
+    ['karnataka', 'Karnataka'], ['bengaluru', 'Karnataka'], ['bangalore', 'Karnataka'], ['mysuru', 'Karnataka'], ['mangalore', 'Karnataka'],
+    ['tamil nadu', 'Tamil Nadu'], ['chennai', 'Tamil Nadu'], ['coimbatore', 'Tamil Nadu'], ['madurai', 'Tamil Nadu'], ['trichy', 'Tamil Nadu'], ['tiruchirappalli', 'Tamil Nadu'],
+    ['new delhi', 'Delhi'], ['delhi', 'Delhi'],
+    ['haryana', 'Haryana'], ['gurugram', 'Haryana'], ['gurgaon', 'Haryana'], ['faridabad', 'Haryana'], ['ambala', 'Haryana'], ['panchkula', 'Haryana'],
+    ['punjab', 'Punjab'], ['ludhiana', 'Punjab'], ['amritsar', 'Punjab'], ['jalandhar', 'Punjab'], ['patiala', 'Punjab'], ['mohali', 'Punjab'],
+    ['chandigarh', 'Chandigarh'],
+    ['odisha', 'Odisha'], ['orissa', 'Odisha'], ['bhubaneswar', 'Odisha'], ['cuttack', 'Odisha'], ['rourkela', 'Odisha'],
+    ['telangana', 'Telangana'], ['hyderabad', 'Telangana'], ['secunderabad', 'Telangana'], ['warangal', 'Telangana'],
+    ['andhra pradesh', 'Andhra Pradesh'], ['visakhapatnam', 'Andhra Pradesh'], ['vijayawada', 'Andhra Pradesh'], ['tirupati', 'Andhra Pradesh'],
+    ['kerala', 'Kerala'], ['thiruvananthapuram', 'Kerala'], ['trivandrum', 'Kerala'], ['kochi', 'Kerala'], ['cochin', 'Kerala'],
+    ['jharkhand', 'Jharkhand'], ['ranchi', 'Jharkhand'], ['jamshedpur', 'Jharkhand'], ['dhanbad', 'Jharkhand'], ['bokaro', 'Jharkhand'],
+    ['chhattisgarh', 'Chhattisgarh'], ['raipur', 'Chhattisgarh'], ['bilaspur', 'Chhattisgarh'], ['bhilai', 'Chhattisgarh'],
+    ['uttarakhand', 'Uttarakhand'], ['dehradun', 'Uttarakhand'], ['haridwar', 'Uttarakhand'], ['roorkee', 'Uttarakhand'],
+    ['himachal pradesh', 'Himachal Pradesh'], ['shimla', 'Himachal Pradesh'], ['mandi', 'Himachal Pradesh'],
+    ['jammu & kashmir', 'Jammu & Kashmir'], ['jammu and kashmir', 'Jammu & Kashmir'], ['jammu', 'Jammu & Kashmir'], ['srinagar', 'Jammu & Kashmir'], ['leh', 'Jammu & Kashmir'],
+    ['assam', 'Assam'], ['guwahati', 'Assam'], ['dibrugarh', 'Assam'], ['silchar', 'Assam'],
+    ['goa', 'Goa'], ['panaji', 'Goa'],
+    ['tripura', 'Tripura'], ['agartala', 'Tripura'],
+    ['manipur', 'Manipur'], ['imphal', 'Manipur'],
+    ['meghalaya', 'Meghalaya'], ['shillong', 'Meghalaya'],
+    ['mizoram', 'Mizoram'], ['aizawl', 'Mizoram'],
+    ['nagaland', 'Nagaland'], ['kohima', 'Nagaland'],
+    ['arunachal pradesh', 'Arunachal Pradesh'], ['itanagar', 'Arunachal Pradesh'],
+    ['sikkim', 'Sikkim'], ['gangtok', 'Sikkim'],
+    ['puducherry', 'Puducherry'], ['pondicherry', 'Puducherry']
 ];
 
 function detectState(text) {
@@ -232,10 +250,14 @@ function flushFreshBatch(newDocs, knownKeys) {
         const dept = (doc.ba_official_details_deptName && doc.ba_official_details_deptName[0]) || '';
         const min = (doc.ba_official_details_minName && doc.ba_official_details_minName[0]) || 'Government of India';
         const buyerOrg = dept ? `${min} -> ${dept}` : min;
-        const state = detectState(dept || min);
+        const state = detectState(`${dept} ${min} ${title}`);
         const startDate = doc.final_start_date_sort ? doc.final_start_date_sort[0] : new Date().toISOString();
         const endDate = doc.final_end_date_sort ? doc.final_end_date_sort[0] : '';
         const qty = doc.b_total_quantity ? doc.b_total_quantity[0] : 1;
+        const buyerEmail = (doc['b.b_created_by'] && doc['b.b_created_by'][0]) || '';
+        const isSinglePacket = Boolean(doc.ba_is_single_packet && Number(doc.ba_is_single_packet[0]) === 1);
+        const bidToRa = Boolean(doc.b_bid_to_ra && Number(doc.b_bid_to_ra[0]) === 1);
+        const docUrl = `https://bidplus.gem.gov.in/showbidDocument/${id}`;
 
         newRecords.push({
             tender_id: bid_no,
@@ -244,19 +266,28 @@ function flushFreshBatch(newDocs, knownKeys) {
             title,
             work_title: title,
             work_description: `Official Government Procurement for ${title}. Total quantity: ${qty} units.`,
+            quantity: qty,
             tender_type: 'Open E-Tender',
+            bidding_type: isSinglePacket ? 'Single Packet Bid' : 'Two Packet Bid',
+            no_of_covers: isSinglePacket ? 1 : 2,
+            bid_to_ra: bidToRa ? 'Yes' : 'No',
             tender_category: 'Goods & Services',
             contract_type: 'Procurement Supply & Services',
+            ministry: min,
+            department: dept || min,
             org_chain: buyerOrg,
             organization_chain: buyerOrg,
+            buyer_email: buyerEmail,
             state,
+            source_state: state,
             location: state,
             published_date: startDate.replace('T', ' ').slice(0, 19),
             closing_date: endDate ? endDate.replace('T', ' ').slice(0, 19) : '',
             bid_submission_end_date: endDate ? endDate.replace('T', ' ').slice(0, 19) : '',
             nit_document: 'Bid_Document.pdf',
             boq_document: 'BOQ_Specification.pdf',
-            detail_url: `https://bidplus.gem.gov.in/showbidDocument/${id}`,
+            tender_url: docUrl,
+            detail_url: docUrl,
             source: 'GeM Live Procurement',
             force_accepted: true
         });

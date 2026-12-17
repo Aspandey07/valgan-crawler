@@ -4949,11 +4949,22 @@ function switchTab(tab) {
             ];
 
             const coversCount = t.no_of_covers || 2;
-            let authName = t.inviting_authority_name;
+            const officialUrl = t.tender_url || t.detail_url || '';
+            const activeDocChecklist = (Array.isArray(t.required_documents) && t.required_documents.length > 0)
+                ? t.required_documents
+                : standardDocChecklist;
+            const hasOfficialDocsList = Array.isArray(t.required_documents) && t.required_documents.length > 0;
+            const hasDeepEligibility = Boolean(
+                t.epbg_percentage || t.min_bidder_turnover || t.oem_turnover || t.past_experience_years ||
+                t.mse_relaxation || t.startup_relaxation || t.mse_purchase_preference || t.mii_purchase_preference ||
+                t.evaluation_method || t.bid_to_ra || t.quantity || t.bidding_type || t.buyer_email || t.hod_email
+            );
+            let authName = t.inviting_authority_name || t.office_name;
             if (!authName || authName === 'S.No' || authName === 'Name' || authName === 'Payment Instruments' || authName === 'Online Bankers') {
                 authName = t.org_chain || t.organization || 'Competent Tender Inviting Authority';
             }
             const authAddress = t.inviting_authority_address || t.location || 'Refer Tender Document';
+            const contactLine = [t.buyer_email ? ('Buyer: ' + t.buyer_email) : '', t.hod_email ? ('HOD: ' + t.hod_email) : ''].filter(Boolean).join(' | ');
 
             if (view === 'official') {
                 // Exact Authorized Govt Specification Sheet (Matches User's Official Notice Screenshot 100%)
@@ -4972,8 +4983,13 @@ function switchTab(tab) {
                                 <span class="text-xs text-slate-300 font-mono font-bold bg-white/10 px-2 py-0.5 rounded border border-white/10">
                                     Est: ${estVal}
                                 </span>
+                                ${t.quantity ? `
+                                <span class="text-xs text-amber-200 font-mono font-bold bg-amber-500/15 px-2 py-0.5 rounded border border-amber-400/20">
+                                    Qty: ${t.quantity}
+                                </span>
+                                ` : ''}
                             </div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <button onclick="copyToClipboard('${tenderId}', 'Copied Tender ID: ${tenderId}')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-white rounded text-xs font-mono font-semibold border border-white/10 transition flex items-center gap-1" title="Copy Tender ID">
                                     <i class="fa-regular fa-copy"></i>
                                     <span>ID: ${tenderId}</span>
@@ -4982,10 +4998,10 @@ function switchTab(tab) {
                                     <i class="fa-regular fa-copy"></i>
                                     <span>Ref: ${refNo}</span>
                                 </button>
-                                ${t.tender_url ? `
-                                    <a href="${t.tender_url}" target="_blank" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
-                                        <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                                        <span>Official Portal Notice</span>
+                                ${officialUrl ? `
+                                    <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-bold transition flex items-center gap-1.5 shadow-xs">
+                                        <i class="fa-solid fa-file-pdf"></i>
+                                        <span>Official Notice PDF</span>
                                     </a>
                                 ` : ''}
                             </div>
@@ -5088,7 +5104,8 @@ function switchTab(tab) {
                                             <td style="font-weight: 600; color: #0f172a;">Fee/PreQual/Technical</td>
                                             <td>
                                                 <div class="space-y-1 py-0.5">
-                                                    ${standardDocChecklist.map((item, idx) => `
+                                                    ${hasOfficialDocsList ? `<div class="text-[10px] font-bold text-emerald-700 uppercase tracking-wider mb-1"><i class="fa-solid fa-circle-check mr-1"></i>Official Bid Document Checklist (${activeDocChecklist.length} items)</div>` : ''}
+                                                    ${activeDocChecklist.map((item, idx) => `
                                                         <div class="gepnic-doc-item">
                                                             <label class="gepnic-check-label">
                                                                 <input type="checkbox" title="Verify submission checklist">
@@ -5124,11 +5141,24 @@ function switchTab(tab) {
                             </div>
                         </div>
 
-                        <!-- 3. Warning / Notice Banner -->
-                        <div class="gepnic-warning-banner">
-                            <i class="fa-solid fa-circle-exclamation text-amber-700"></i>
-                            <span>Document download date is not begun yet. You can not download the documents</span>
+                        <!-- 3. Official Document Notice Banner -->
+                        ${officialUrl ? `
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-900">
+                            <span class="flex items-center gap-2 font-semibold">
+                                <i class="fa-solid fa-file-shield text-emerald-700"></i>
+                                <span>Official Government Bid Notice & Specifications PDF is available for direct verification.</span>
+                            </span>
+                            <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-bold transition">
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                                <span>View / Download Bid Document</span>
+                            </a>
                         </div>
+                        ` : `
+                        <div class="gepnic-warning-banner">
+                            <i class="fa-solid fa-circle-info text-amber-700"></i>
+                            <span>Refer to the official government procurement notice using Tender ID / Ref No for annexure &amp; BOQ downloads.</span>
+                        </div>
+                        `}
 
                         <!-- 4. Tender Fee Details & EMD Fee Details -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -5302,13 +5332,19 @@ function switchTab(tab) {
                                     </tr>
                                     <tr>
                                         <td class="gepnic-label">Office Address</td>
-                                        <td class="gepnic-val" colspan="3">${authAddress}</td>
+                                        <td class="gepnic-val" colspan="3">${authAddress}${t.pincode ? (' (PIN: ' + t.pincode + ')') : ''}</td>
                                     </tr>
+                                    ${contactLine ? `
+                                    <tr>
+                                        <td class="gepnic-label">Official Contact Email</td>
+                                        <td class="gepnic-val font-mono" colspan="3">${contactLine}</td>
+                                    </tr>
+                                    ` : ''}
                                     <tr>
                                         <td class="gepnic-label">Official NIT Document</td>
                                         <td class="gepnic-val">
                                             <span class="gepnic-badge-pdf mr-1">.pdf</span>
-                                            <span class="font-mono">${t.nit_document || 'Tendernotice_1.pdf'}</span>
+                                            ${officialUrl ? `<a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="font-mono text-indigo-700 hover:underline font-bold">${t.nit_document || 'Official_Bid_Notice.pdf'}</a>` : `<span class="font-mono">${t.nit_document || 'Tendernotice_1.pdf'}</span>`}
                                         </td>
                                         <td class="gepnic-label">BOQ Price Schedule</td>
                                         <td class="gepnic-val">
@@ -5319,6 +5355,47 @@ function switchTab(tab) {
                                 </tbody>
                             </table>
                         </div>
+
+                        ${hasDeepEligibility ? `
+                        <!-- 8. Eligibility, ePBG & Procurement Rules (Extracted from Official Bid PDF) -->
+                        <div class="gepnic-section">
+                            <div class="gepnic-tab">Bid Eligibility, ePBG &amp; Procurement Conditions</div>
+                            <table class="gepnic-table">
+                                <tbody>
+                                    <tr>
+                                        <td class="gepnic-label" style="width: 25%;">ePBG Required / %</td>
+                                        <td class="gepnic-val" style="width: 25%;">${t.epbg_percentage ? (t.epbg_percentage + '%' + (t.epbg_duration_months ? ' (' + t.epbg_duration_months + ' Months)' : '')) : 'Not Required / Refer NIT'}</td>
+                                        <td class="gepnic-label" style="width: 25%;">Total Quantity</td>
+                                        <td class="gepnic-val" style="width: 25%;">${t.quantity || 'As per BOQ'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="gepnic-label">Min. Bidder Annual Turnover</td>
+                                        <td class="gepnic-val">${t.min_bidder_turnover || 'Refer NIT'}</td>
+                                        <td class="gepnic-label">OEM Average Turnover</td>
+                                        <td class="gepnic-val">${t.oem_turnover || 'Refer NIT'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="gepnic-label">Past Experience Required</td>
+                                        <td class="gepnic-val">${t.past_experience_years || 'Refer NIT'}</td>
+                                        <td class="gepnic-label">Type of Bid / Evaluation</td>
+                                        <td class="gepnic-val">${[t.bidding_type, t.evaluation_method].filter(Boolean).join(' • ') || 'Two Packet / Total Value'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="gepnic-label">MSE Exemption (Exp / Turnover)</td>
+                                        <td class="gepnic-val">${t.mse_relaxation || 'As per Policy'}</td>
+                                        <td class="gepnic-label">Startup Exemption</td>
+                                        <td class="gepnic-val">${t.startup_relaxation || 'As per Policy'}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="gepnic-label">MSE Purchase Preference</td>
+                                        <td class="gepnic-val">${t.mse_purchase_preference || 'As per Policy'}</td>
+                                        <td class="gepnic-label">MII Preference / Bid to RA</td>
+                                        <td class="gepnic-val">${[t.mii_purchase_preference ? ('MII: ' + t.mii_purchase_preference) : '', t.bid_to_ra ? ('RA: ' + t.bid_to_ra) : ''].filter(Boolean).join(' • ') || 'Refer NIT'}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        ` : ''}
                     </div>
                 `;
             } else {
@@ -5372,15 +5449,39 @@ function switchTab(tab) {
                             </div>
                         </div>
 
-                        ${t.tender_url ? `
+                        ${officialUrl ? `
                             <div class="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
                                 <span class="text-[11px] text-teal-200/90 font-medium">Official Government E-Procurement Notification published by inviting authority.</span>
-                                <a href="${t.tender_url}" target="_blank" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs transition shadow-lg border border-emerald-300 hover:scale-[1.02]">
-                                    <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
-                                    <span>Open Live Government Portal Notice</span>
+                                <a href="${officialUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black rounded-xl text-xs transition shadow-lg border border-emerald-300 hover:scale-[1.02]">
+                                    <i class="fa-solid fa-file-pdf text-xs"></i>
+                                    <span>Open Official Bid Notice PDF</span>
                                 </a>
                             </div>
                         ` : ''}
+                    </div>
+
+                    <!-- Key Financial & Eligibility Highlights -->
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase block">EMD Deposit</span>
+                            <strong class="text-emerald-800 block mt-1 font-mono font-black">${emdVal !== '0.00' ? ('₹ ' + emdVal) : 'Nil / Exempt'}</strong>
+                            ${t.epbg_percentage ? `<span class="text-[10px] text-slate-500 block">ePBG: ${t.epbg_percentage}%${t.epbg_duration_months ? ' (' + t.epbg_duration_months + 'm)' : ''}</span>` : ''}
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase block">Location &amp; Delivery</span>
+                            <strong class="text-slate-800 block mt-1 font-semibold truncate" title="${t.location || state}">${t.location || state}</strong>
+                            <span class="text-[10px] text-slate-500 block">${t.pincode ? ('PIN: ' + t.pincode) : state}${t.period_of_work ? (' • ' + t.period_of_work) : ''}</span>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase block">Turnover &amp; Exp.</span>
+                            <strong class="text-slate-800 block mt-1 font-semibold truncate">${t.min_bidder_turnover || 'Refer NIT'}</strong>
+                            <span class="text-[10px] text-slate-500 block">Exp: ${t.past_experience_years || 'Refer NIT'}</span>
+                        </div>
+                        <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                            <span class="text-[10px] text-slate-400 font-bold uppercase block">MSE / Quantity</span>
+                            <strong class="text-slate-800 block mt-1 font-semibold truncate">${t.quantity ? ('Qty: ' + t.quantity) : (t.bidding_type || 'Open Bid')}</strong>
+                            <span class="text-[10px] text-slate-500 block">MSE Pref: ${t.mse_purchase_preference || t.mse_relaxation || 'Per Policy'}</span>
+                        </div>
                     </div>
 
                     <!-- 1. Procurement Lifecycle & Milestone Stepper -->
