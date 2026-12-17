@@ -163,6 +163,13 @@ function enrichOfficialUrls(t, isAwarded = false) {
             t.detail_url = t.detail_url || url;
             t.official_url = url;
         }
+        // Sanitize internal crawler state labels so no portal names leak into UI State badges
+        if (/central_govt|eprocure|etenders|cppp|gepnic/i.test(String(t.state || ''))) {
+            t.state = 'All India (Central Govt)';
+        }
+        if (/central_govt|eprocure|etenders|cppp|gepnic/i.test(String(t.source_state || ''))) {
+            t.source_state = 'All India (Central Govt)';
+        }
         if (t.source && /gem|cppp|gepnic|nic|spmcil|nextenders|etenders|eprocure|bhel|isro|gail|bpcl|eil/i.test(String(t.source))) {
             const st = t.state || t.source_state || '';
             t.source = st && st !== 'National' && st !== 'India'
@@ -861,7 +868,7 @@ const ZONE_MAP = {
     zone1:   { path: ZONE1_DB, slice: 1000, maxBytes: 2.5 * 1024 * 1024 },
     zone2:   { path: ZONE2_DB, slice: 1000, maxBytes: 2.5 * 1024 * 1024 },
     zone3:   { path: ZONE3_DB, slice: 1000, maxBytes: 2.5 * 1024 * 1024 },
-    bihar:   { path: BIHAR_DB, slice: 500,  maxBytes: 2.5 * 1024 * 1024 }
+    bihar:   { path: BIHAR_DB, slice: 1000, maxBytes: 3.5 * 1024 * 1024 }
 };
 
 function getZoneTenders(zoneKey, maxItems) {
@@ -923,8 +930,26 @@ function getLatestActiveTenders(maxItems = RAM_FRONT_LIMIT) {
             }
         }
     }
-    combined.sort((a, b) => (b._date_ms || 0) - (a._date_ms || 0));
-    latestActiveCache = combined.slice(0, maxItems);
+    function activeRichnessTier(t) {
+        const est = parseFloat(String(t.estimate_value || '').replace(/[^\d.]/g, '')) || 0;
+        const emd = parseFloat(String(t.emd_amount || '').replace(/[^\d.]/g, '')) || 0;
+        const fee = parseFloat(String(t.tender_fee || '').replace(/[^\d.]/g, '')) || 0;
+        if (est > 0 && (emd > 0 || fee > 0)) return 4; // Full financial details (Est + EMD/Fee)
+        if (est > 0) return 3;                         // Has Estimated Value
+        if (emd > 0 || t._deep_enriched) return 2;     // Deep-enriched with EMD/ePBG/Consignee
+        if (fee > 0) return 1;
+        return 0;
+    }
+    combined.sort((a, b) => {
+        const tierDiff = activeRichnessTier(b) - activeRichnessTier(a);
+        if (tierDiff !== 0) return tierDiff;
+        return (b._date_ms || 0) - (a._date_ms || 0);
+    });
+    // Light org diversity balancing on top rich records so no single department monopolizes Page 1
+    const richTop = combined.filter(t => activeRichnessTier(t) >= 2);
+    const rest = combined.filter(t => activeRichnessTier(t) < 2);
+    const ordered = balanceDiversity(richTop, 2).concat(rest);
+    latestActiveCache = ordered.slice(0, maxItems);
 
     latestActiveMap.clear();
     for (const t of latestActiveCache) {

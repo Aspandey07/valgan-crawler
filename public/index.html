@@ -5126,28 +5126,18 @@ function switchTab(tab) {
                                     </tr>
                                     <tr>
                                         <td class="gepnic-label">Tender Category</td>
-                                        <td class="gepnic-val">${t.tender_category || t.product_category || 'Works'}</td>
-                                        <td class="gepnic-label">No. of Covers</td>
-                                        <td class="gepnic-val">${coversCount}</td>
+                                        <td class="gepnic-val">${t.tender_category || t.product_category || 'Government Procurement'}</td>
+                                        <td class="gepnic-label">No. of Covers / Payment</td>
+                                        <td class="gepnic-val">${coversCount} Cover${coversCount > 1 ? 's' : ''} • ${t.payment_mode || 'Online'}</td>
                                     </tr>
+                                    ${(t.general_tech_eval_allowed || t.itemwise_tech_eval_allowed) ? `
                                     <tr>
-                                        <td class="gepnic-label">General Technical Evaluation Allowed</td>
+                                        <td class="gepnic-label">General Technical Evaluation</td>
                                         <td class="gepnic-val">${t.general_tech_eval_allowed || 'No'}</td>
-                                        <td class="gepnic-label">ItemWise Technical Evaluation Allowed</td>
+                                        <td class="gepnic-label">ItemWise Technical Evaluation</td>
                                         <td class="gepnic-val">${t.itemwise_tech_eval_allowed || 'No'}</td>
                                     </tr>
-                                    <tr>
-                                        <td class="gepnic-label">Payment Mode</td>
-                                        <td class="gepnic-val">${t.payment_mode || 'Online'}</td>
-                                        <td class="gepnic-label">Is Multi Currency Allowed For BOQ</td>
-                                        <td class="gepnic-val">${t.multi_currency_boq || 'No'}</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="gepnic-label">Is Multi Currency Allowed For Fee</td>
-                                        <td class="gepnic-val">${t.multi_currency_fee || 'No'}</td>
-                                        <td class="gepnic-label">Allow Two Stage Bidding</td>
-                                        <td class="gepnic-val">${t.two_stage_bidding || 'No'}</td>
-                                    </tr>
+                                    ` : ''}
                                 </tbody>
                             </table>
                         </div>
@@ -5243,163 +5233,165 @@ function switchTab(tab) {
                         </div>
                         ` : ''}
 
-                        <!-- 4. Tender Fee Details & EMD Fee Details -->
+                        <!-- 4. Financial Summary: Tender Fee & EMD / ePBG Details (Only Real Data, Zero NA/Nil Clutter) -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <!-- Tender Fee Details -->
                             <div class="gepnic-section">
-                                <div class="gepnic-tab">Tender Fee Details, [Total Fee in ₹ * - ${feeVal}]</div>
+                                <div class="gepnic-tab">Tender Fee Details ${parseFloat(rawFee) > 0 ? '[₹ ' + feeVal + ']' : ''}</div>
                                 <table class="gepnic-table">
                                     <tbody>
                                         <tr>
-                                            <td class="gepnic-label" style="width: 45%;">Tender Fee in ₹</td>
-                                            <td class="gepnic-val" colspan="3"><span class="font-mono font-bold">${feeVal}</span></td>
+                                            <td class="gepnic-label" style="width: 45%;">Tender Fee</td>
+                                            <td class="gepnic-val" colspan="3">
+                                                ${parseFloat(rawFee) > 0
+                                                    ? `<span class="font-mono font-bold text-slate-900">₹ ${feeVal}</span>`
+                                                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">₹ 0 (Zero / Free Tender Fee)</span>`
+                                                }
+                                            </td>
                                         </tr>
+                                        ${(t.fee_payable_to || t.fee_payable_at) ? `
                                         <tr>
                                             <td class="gepnic-label">Fee Payable To</td>
-                                            <td class="gepnic-val">${t.fee_payable_to || 'Nil'}</td>
-                                            <td class="gepnic-label">Fee Payable At</td>
-                                            <td class="gepnic-val">${t.fee_payable_at || 'Nil'}</td>
+                                            <td class="gepnic-val">${t.fee_payable_to || 'Official Account'}</td>
+                                            ${t.fee_payable_at ? `<td class="gepnic-label">Payable At</td><td class="gepnic-val">${t.fee_payable_at}</td>` : '<td colspan="2"></td>'}
                                         </tr>
+                                        ` : ''}
+                                        ${t.tender_fee_exemption === 'Yes' ? `
                                         <tr>
-                                            <td class="gepnic-label">Tender Fee Exemption Allowed</td>
-                                            <td class="gepnic-val" colspan="3">${t.tender_fee_exemption === 'Yes' ? 'Yes' : 'No'}</td>
+                                            <td class="gepnic-label">Fee Exemption</td>
+                                            <td class="gepnic-val font-semibold text-emerald-700" colspan="3">Allowed (MSE / Eligible Bidders)</td>
                                         </tr>
+                                        ` : ''}
                                     </tbody>
                                 </table>
                             </div>
 
-                            <!-- EMD Fee Details -->
+                            <!-- EMD & ePBG Security Details -->
                             <div class="gepnic-section">
-                                <div class="gepnic-tab">EMD Fee Details</div>
+                                <div class="gepnic-tab">EMD &amp; Security Deposit Details</div>
                                 <table class="gepnic-table">
                                     <tbody>
                                         <tr>
-                                            <td class="gepnic-label" style="width: 35%;">EMD Amount in ₹</td>
-                                            <td class="gepnic-val" style="width: 25%;"><span class="font-mono font-bold text-emerald-800">${emdVal}</span></td>
-                                            <td class="gepnic-label" style="width: 25%;">EMD Exemption Allowed</td>
-                                            <td class="gepnic-val" style="width: 15%;">${t.emd_exemption_allowed === 'Yes' ? 'Yes' : 'No'}</td>
+                                            <td class="gepnic-label" style="width: 38%;">EMD Amount</td>
+                                            <td class="gepnic-val">
+                                                ${parseFloat(rawEmd) > 0
+                                                    ? `<span class="font-mono font-bold text-emerald-800">₹ ${emdVal}</span>`
+                                                    : `<span class="text-slate-600 font-semibold">${t.emd_exemption_allowed === 'Yes' ? 'Exempt / Refer Bid PDF' : 'Refer Official Notice'}</span>`
+                                                }
+                                            </td>
+                                            <td class="gepnic-label" style="width: 28%;">EMD Exemption</td>
+                                            <td class="gepnic-val">${t.emd_exemption_allowed === 'Yes' ? '<span class="text-emerald-700 font-bold">Allowed (MSE)</span>' : 'Per Policy'}</td>
                                         </tr>
+                                        ${t.epbg_percentage ? `
+                                        <tr>
+                                            <td class="gepnic-label">ePBG Required</td>
+                                            <td class="gepnic-val font-mono font-bold text-indigo-800" colspan="3">${t.epbg_percentage}%${t.epbg_duration_months ? (' for ' + t.epbg_duration_months + ' Months') : ''}</td>
+                                        </tr>
+                                        ` : ''}
+                                        ${(t.emd_percentage || (t.emd_fee_type && parseFloat(rawEmd) > 0)) ? `
                                         <tr>
                                             <td class="gepnic-label">EMD Fee Type</td>
-                                            <td class="gepnic-val">${t.emd_fee_type || 'fixed'}</td>
-                                            <td class="gepnic-label">EMD Percentage</td>
-                                            <td class="gepnic-val">${t.emd_percentage ? t.emd_percentage + '%' : 'NA'}</td>
+                                            <td class="gepnic-val">${t.emd_fee_type || 'Fixed'}</td>
+                                            ${t.emd_percentage ? `<td class="gepnic-label">EMD %</td><td class="gepnic-val">${t.emd_percentage}%</td>` : '<td colspan="2"></td>'}
                                         </tr>
+                                        ` : ''}
+                                        ${(t.emd_payable_to || t.emd_payable_at) ? `
                                         <tr>
                                             <td class="gepnic-label">EMD Payable To</td>
-                                            <td class="gepnic-val">${t.emd_payable_to || 'Nil'}</td>
-                                            <td class="gepnic-label">EMD Payable At</td>
-                                            <td class="gepnic-val">${t.emd_payable_at || 'Nil'}</td>
+                                            <td class="gepnic-val" colspan="3">${[t.emd_payable_to, t.emd_payable_at].filter(Boolean).join(' • ')}</td>
                                         </tr>
+                                        ` : ''}
+                                        ${(t.bg_required === 'Yes' || (t.min_direct_emd_payment && parseFloat(String(t.min_direct_emd_payment).replace(/,/g,'')) > 0)) ? `
                                         <tr>
-                                            <td class="gepnic-label">I-BG Required</td>
-                                            <td class="gepnic-val" colspan="3">${t.bg_required || 'No'}</td>
+                                            <td class="gepnic-label">BG / Direct EMD</td>
+                                            <td class="gepnic-val" colspan="3">${t.bg_required === 'Yes' ? 'Bank Guarantee Allowed' : ''} ${t.min_direct_emd_payment && parseFloat(String(t.min_direct_emd_payment).replace(/,/g,'')) > 0 ? ('Min Direct: ₹ ' + t.min_direct_emd_payment) : ''}</td>
                                         </tr>
-                                        <tr>
-                                            <td class="gepnic-label">Minimum Direct EMD Payment in ₹</td>
-                                            <td class="gepnic-val" colspan="3"><span class="font-mono">${t.min_direct_emd_payment || '0.00'}</span></td>
-                                        </tr>
+                                        ` : ''}
                                     </tbody>
                                 </table>
                             </div>
                         </div>
 
-                        <!-- 5. Work Item Details -->
+                        <!-- 5. Work Item Details (Clean — Only Populated Official Fields) -->
                         <div class="gepnic-section">
                             <div class="gepnic-tab">Work Item Details</div>
                             <table class="gepnic-table">
                                 <tbody>
                                     <tr>
-                                        <td class="gepnic-label" style="width: 18%;">Title</td>
-                                        <td class="gepnic-val" colspan="5">${title}</td>
+                                        <td class="gepnic-label" style="width: 20%;">Title</td>
+                                        <td class="gepnic-val font-semibold" colspan="3">${title}</td>
                                     </tr>
                                     <tr>
                                         <td class="gepnic-label">Work Description</td>
-                                        <td class="gepnic-val" colspan="5">${desc}</td>
+                                        <td class="gepnic-val" colspan="3">${desc}</td>
                                     </tr>
                                     <tr>
-                                        <td class="gepnic-label">NDA/Pre Qualification</td>
-                                        <td class="gepnic-val" colspan="5">${t.nda_pre_qualification || 'Please refer Tender documents.'}</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="gepnic-label">Independent External Monitor/Remarks</td>
-                                        <td class="gepnic-val" colspan="5">${t.independent_external_monitor || 'NA'}</td>
-                                    </tr>
-                                    <tr>
-                                        <td class="gepnic-label">Tender Value in ₹</td>
+                                        <td class="gepnic-label">Estimated Tender Value</td>
                                         <td class="gepnic-val"><span class="font-mono font-bold text-emerald-800">${estVal}</span></td>
-                                        <td class="gepnic-label">Product Category</td>
-                                        <td class="gepnic-val">${t.product_category || 'Electrical Works'}</td>
-                                        <td class="gepnic-label">Sub category</td>
-                                        <td class="gepnic-val">${t.sub_category || 'NA'}</td>
+                                        <td class="gepnic-label" style="width: 20%;">Category</td>
+                                        <td class="gepnic-val">${t.product_category || t.tender_category || 'Government Procurement'}${t.sub_category && t.sub_category !== 'NA' ? (' • ' + t.sub_category) : ''}</td>
                                     </tr>
                                     <tr>
                                         <td class="gepnic-label">Contract Type</td>
                                         <td class="gepnic-val">${t.contract_type || 'Tender'}</td>
-                                        <td class="gepnic-label">Bid Validity(Days)</td>
-                                        <td class="gepnic-val">${t.bid_validity_days || '180'}</td>
-                                        <td class="gepnic-label">Period Of Work(Days)</td>
-                                        <td class="gepnic-val">${t.period_of_work || 'NA'}</td>
+                                        <td class="gepnic-label">Bid Validity / Delivery</td>
+                                        <td class="gepnic-val">${t.bid_validity_days ? (t.bid_validity_days + ' Days Validity') : 'As per Notice'}${t.period_of_work && t.period_of_work !== 'NA' ? (' • ' + t.period_of_work) : ''}</td>
                                     </tr>
                                     <tr>
-                                        <td class="gepnic-label">Location</td>
-                                        <td class="gepnic-val">${t.location || '-'}</td>
-                                        <td class="gepnic-label">Pincode</td>
-                                        <td class="gepnic-val">${t.pincode || 'NA'}</td>
-                                        <td class="gepnic-label">Pre Bid Meeting Place</td>
-                                        <td class="gepnic-val">${t.pre_bid_meeting_place || 'NA'}</td>
+                                        <td class="gepnic-label">Location &amp; State</td>
+                                        <td class="gepnic-val">${t.location && t.location !== '-' ? t.location : state}${t.pincode && t.pincode !== 'NA' ? (' (PIN: ' + t.pincode + ')') : ''}</td>
+                                        <td class="gepnic-label">State / Region</td>
+                                        <td class="gepnic-val font-semibold">${state}</td>
                                     </tr>
+                                    ${(t.pre_bid_meeting_date && t.pre_bid_meeting_date !== 'NA') || (t.pre_bid_meeting_place && t.pre_bid_meeting_place !== 'NA') ? `
                                     <tr>
-                                        <td class="gepnic-label">Pre Bid Meeting Address</td>
-                                        <td class="gepnic-val">${t.pre_bid_meeting_address || 'NA'}</td>
-                                        <td class="gepnic-label">Pre Bid Meeting Date</td>
-                                        <td class="gepnic-val">${t.pre_bid_meeting_date || 'NA'}</td>
-                                        <td class="gepnic-label">Bid Opening Place</td>
-                                        <td class="gepnic-val">${t.bid_opening_place || t.location || '-'}</td>
+                                        <td class="gepnic-label">Pre-Bid Meeting</td>
+                                        <td class="gepnic-val" colspan="3">${[t.pre_bid_meeting_date, t.pre_bid_meeting_place, t.pre_bid_meeting_address].filter(v => v && v !== 'NA').join(' • ')}</td>
                                     </tr>
+                                    ` : ''}
+                                    ${(t.nda_pre_qualification && !/please refer/i.test(t.nda_pre_qualification) && t.nda_pre_qualification !== 'NA') ? `
                                     <tr>
-                                        <td class="gepnic-label">Should Allow NDA Tender</td>
-                                        <td class="gepnic-val">${t.should_allow_nda_tender || 'No'}</td>
-                                        <td class="gepnic-label">Allow Preferential Bidder</td>
-                                        <td class="gepnic-val" colspan="3">${t.allow_preferential_bidder || 'No'}</td>
+                                        <td class="gepnic-label">Pre-Qualification</td>
+                                        <td class="gepnic-val" colspan="3">${t.nda_pre_qualification}</td>
                                     </tr>
+                                    ` : ''}
+                                    ${(t.tenderer_class && !/not applicable|na/i.test(t.tenderer_class)) ? `
                                     <tr>
-                                        <td class="gepnic-label">Tenderer Class</td>
-                                        <td class="gepnic-val" colspan="5">${t.tenderer_class || 'Not Applicable'}</td>
+                                        <td class="gepnic-label">Eligible Tenderer Class</td>
+                                        <td class="gepnic-val" colspan="3">${t.tenderer_class}</td>
                                     </tr>
+                                    ` : ''}
                                 </tbody>
                             </table>
                         </div>
 
-                        <!-- 6. Critical Dates -->
+                        <!-- 6. Critical Dates (Only Actual Published Dates) -->
                         <div class="gepnic-section">
                             <div class="gepnic-tab">Critical Dates</div>
                             <table class="gepnic-table">
                                 <tbody>
                                     <tr>
                                         <td class="gepnic-label" style="width: 25%;">Published Date</td>
-                                        <td class="gepnic-val" style="width: 25%;">${t.published_date || '-'}</td>
-                                        <td class="gepnic-label" style="width: 25%;">Bid Opening Date</td>
-                                        <td class="gepnic-val" style="width: 25%; font-weight: bold; color: #1e3a8a;">${t.bid_opening_date || '-'}</td>
+                                        <td class="gepnic-val" style="width: 25%;">${t.published_date || t.nit_date || 'Refer Notice'}</td>
+                                        <td class="gepnic-label" style="width: 25%;">Bid Submission End Date</td>
+                                        <td class="gepnic-val" style="width: 25%; font-weight: bold; color: #991b1b;">${t.closing_date || t.bid_submission_end_date || 'Refer Notice'}</td>
                                     </tr>
+                                    ${(t.bid_opening_date || t.bid_submission_start_date) ? `
                                     <tr>
-                                        <td class="gepnic-label">Document Download / Sale Start Date</td>
-                                        <td class="gepnic-val">${t.document_download_start_date || '-'}</td>
-                                        <td class="gepnic-label">Document Download / Sale End Date</td>
-                                        <td class="gepnic-val" style="font-weight: bold; color: #991b1b;">${t.document_download_end_date || t.closing_date || '-'}</td>
+                                        <td class="gepnic-label">Bid Opening Date</td>
+                                        <td class="gepnic-val" style="font-weight: bold; color: #1e3a8a;">${t.bid_opening_date || 'As per Notice'}</td>
+                                        <td class="gepnic-label">Bid Submission Start</td>
+                                        <td class="gepnic-val">${t.bid_submission_start_date || t.published_date || 'Open'}</td>
                                     </tr>
+                                    ` : ''}
+                                    ${(t.document_download_start_date || t.clarification_end_date) ? `
                                     <tr>
-                                        <td class="gepnic-label">Clarification Start Date</td>
-                                        <td class="gepnic-val">${t.clarification_start_date || '-'}</td>
+                                        <td class="gepnic-label">Document Download Start</td>
+                                        <td class="gepnic-val">${t.document_download_start_date || t.published_date || 'Open'}</td>
                                         <td class="gepnic-label">Clarification End Date</td>
-                                        <td class="gepnic-val">${t.clarification_end_date || '-'}</td>
+                                        <td class="gepnic-val">${t.clarification_end_date || 'As per Notice'}</td>
                                     </tr>
-                                    <tr>
-                                        <td class="gepnic-label">Bid Submission Start Date</td>
-                                        <td class="gepnic-val">${t.bid_submission_start_date || '-'}</td>
-                                        <td class="gepnic-label">Bid Submission End Date</td>
-                                        <td class="gepnic-val" style="font-weight: bold; color: #991b1b;">${t.closing_date || '-'}</td>
-                                    </tr>
+                                    ` : ''}
                                 </tbody>
                             </table>
                         </div>

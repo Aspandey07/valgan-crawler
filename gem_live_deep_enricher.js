@@ -543,12 +543,9 @@ async function enrichSingleGemTender(tender, opts = {}) {
         return { ok: false, busy: true, retry_after_sec: retrySec, reason: `Polite server pacing active — ready in ${retrySec}s.` };
     }
 
-    // 1-vCPU safety: never spawn a second headless Chrome while another is active!
-    if (opts.checkExternalChrome !== false && isAnotherChromeRunning()) {
-        return { ok: false, busy: true, retry_after_sec: 20, reason: 'Background sync is finishing a shift — retry in ~20s.' };
-    }
+    // Single-flight enricher lock so only 1 PDF fetch runs at a time (keeps RAM & CPU low while allowing instant user clicks!)
     if (!acquireChromeLock(opts.sourceTag || 'on_demand')) {
-        return { ok: false, busy: true, retry_after_sec: 15, reason: 'Another detail fetch is currently in progress.' };
+        return { ok: false, busy: true, retry_after_sec: 10, reason: 'Another Bid PDF detail fetch is currently in progress.' };
     }
 
     const tmpPdf = path.join('/tmp', `gem_bid_${process.pid}_${endpoint.bidInternalId}_${Date.now()}.pdf`);
