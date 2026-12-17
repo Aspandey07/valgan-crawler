@@ -5387,6 +5387,28 @@ function switchTab(tab) {
                                         <td class="gepnic-label">MII Preference / Bid to RA</td>
                                         <td class="gepnic-val">${[t.mii_purchase_preference ? ('MII: ' + t.mii_purchase_preference) : '', t.bid_to_ra ? ('RA: ' + t.bid_to_ra) : ''].filter(Boolean).join(' • ') || 'Refer NIT'}</td>
                                     </tr>
+                                    ${(t.ra_qualification_rule || t.tech_clarification_time || t.inspection_required || t.arbitration_clause) ? `
+                                    <tr>
+                                        <td class="gepnic-label">RA Qualification Rule</td>
+                                        <td class="gepnic-val">${t.ra_qualification_rule || 'NA'}</td>
+                                        <td class="gepnic-label">Tech Clarification / Inspection</td>
+                                        <td class="gepnic-val">${[t.tech_clarification_time ? ('Clarification: ' + t.tech_clarification_time) : '', t.inspection_required ? ('Inspection: ' + t.inspection_required) : ''].filter(Boolean).join(' • ') || 'NA'}</td>
+                                    </tr>
+                                    ` : ''}
+                                    ${(t.consignee_officer || t.consignee_address) ? `
+                                    <tr>
+                                        <td class="gepnic-label">Consignee / Reporting Officer</td>
+                                        <td class="gepnic-val">${t.consignee_officer || '-'}</td>
+                                        <td class="gepnic-label">Delivery Address</td>
+                                        <td class="gepnic-val">${t.consignee_address || t.location || '-'}</td>
+                                    </tr>
+                                    ` : ''}
+                                    ${t.scope_of_supply ? `
+                                    <tr>
+                                        <td class="gepnic-label">Scope of Supply</td>
+                                        <td class="gepnic-val" colspan="3">${t.scope_of_supply}</td>
+                                    </tr>
+                                    ` : ''}
                                 </tbody>
                             </table>
                         </div>

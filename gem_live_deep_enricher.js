@@ -144,12 +144,15 @@ function extractRightColumn(lines, labelRegex, maxLookAhead = 3) {
 function parseGemBidPdfText(rawText) {
     if (!rawText || rawText.length < 150) return null;
     const lines = rawText.split(/\r?\n/);
+    // Restrict Bid Details / EMD / ePBG table parsing to the structured header section (before Buyer ATC/Terms prose)
+    const atcIdx = lines.findIndex(l => /Buyer Added Bid Specific Terms|Technical Specifications|Disclaimer/i.test(l));
+    const tableLines = lines.slice(0, atcIdx > 40 ? Math.min(atcIdx, 280) : Math.min(lines.length, 260));
     const out = {};
 
     // 1. Dates & Validity
-    const bidEnd = extractRightColumn(lines, /Bid End Date\/Time/i);
-    const bidOpen = extractRightColumn(lines, /Bid Opening\s*(?:Date\/Time)?/i);
-    const validity = extractRightColumn(lines, /Bid Offer\s*Validity\s*\(From End Date\)|Validity\s*\(From End Date\)/i);
+    const bidEnd = extractRightColumn(tableLines, /Bid End Date\/Time/i);
+    const bidOpen = extractRightColumn(tableLines, /Bid Opening\s*(?:Date\/Time)?/i);
+    const validity = extractRightColumn(tableLines, /Bid Offer\s*Validity\s*\(From End Date\)|Validity\s*\(From End Date\)/i);
     const datedM = rawText.match(/Dated\s*:\s*(\d{2}-\d{2}-\d{4})/i);
     if (bidOpen && /\d{2}-\d{2}-\d{4}/.test(bidOpen)) out.bid_opening_date = bidOpen;
     if (bidEnd && /\d{2}-\d{2}-\d{4}/.test(bidEnd)) out.pdf_bid_end_date = bidEnd;
@@ -160,10 +163,10 @@ function parseGemBidPdfText(rawText) {
     }
 
     // 2. Organisation Hierarchy & Office
-    const ministry = extractRightColumn(lines, /Ministry\/State Name/i);
-    const dept = extractRightColumn(lines, /Department Name/i);
-    const orgName = extractRightColumn(lines, /Organisation Name/i);
-    const officeName = extractRightColumn(lines, /Office Name/i);
+    const ministry = extractRightColumn(tableLines, /Ministry\/State Name/i);
+    const dept = extractRightColumn(tableLines, /Department Name/i);
+    const orgName = extractRightColumn(tableLines, /Organisation Name/i);
+    const officeName = extractRightColumn(tableLines, /Office Name/i);
     if (ministry) out.ministry = ministry;
     if (dept) out.department = dept;
     if (orgName) out.organization = orgName;
@@ -182,39 +185,39 @@ function parseGemBidPdfText(rawText) {
     if (hodEmailM) out.hod_email = hodEmailM[1].trim();
 
     // 4. Financial Details: Estimated Bid Value, EMD Amount, ePBG %, Duration, Advisory Bank, Beneficiary
-    const estRaw = extractRightColumn(lines, /Estimated Bid Value/i);
+    const estRaw = extractRightColumn(tableLines, /Estimated Bid Value/i);
     if (estRaw) {
         const estNum = parseFloat(estRaw.replace(/[^0-9.]/g, ''));
         if (!isNaN(estNum) && estNum > 0) out.estimate_value = Math.round(estNum);
     }
 
-    const emdRaw = extractRightColumn(lines, /EMD Amount/i);
+    const emdRaw = extractRightColumn(tableLines, /EMD Amount/i);
     if (emdRaw) {
         const emdNum = parseFloat(emdRaw.replace(/[^0-9.]/g, ''));
         if (!isNaN(emdNum) && emdNum > 0) out.emd_amount = Math.round(emdNum);
     }
 
-    const advBank = extractRightColumn(lines, /Advisory Bank/i);
+    const advBank = extractRightColumn(tableLines, /Advisory Bank/i);
     if (advBank) out.bank_details = advBank;
 
-    const epbgPct = extractRightColumn(lines, /ePBG Percentage\s*\(%\)/i);
+    const epbgPct = extractRightColumn(tableLines, /ePBG Percentage\s*\(%\)/i);
     if (epbgPct) {
         const pm = epbgPct.match(/(\d+(?:\.\d+)?)/);
         if (pm) out.epbg_percentage = pm[1];
     }
-    const epbgDur = extractRightColumn(lines, /Duration of ePBG/i);
+    const epbgDur = extractRightColumn(tableLines, /Duration of ePBG/i);
     if (epbgDur) {
         const dm = epbgDur.match(/(\d+)/);
         if (dm) out.epbg_duration_months = dm[1];
     }
 
     // Beneficiary block (contains real inviting authority + full office/city/state!)
-    const benIdx = lines.findIndex(l => /Beneficiary\s*:/i.test(l));
+    const benIdx = tableLines.findIndex(l => /Beneficiary\s*:/i.test(l));
     let beneficiaryText = '';
     if (benIdx >= 0) {
         const benLines = [];
-        for (let j = benIdx + 1; j < Math.min(lines.length, benIdx + 6); j++) {
-            const bl = lines[j].trim();
+        for (let j = benIdx + 1; j < Math.min(tableLines.length, benIdx + 6); j++) {
+            const bl = tableLines[j].trim();
             if (!bl || /Bid splitting|MII Purchase|MSE Purchase|^\d+\s*\/\s*\d+$/i.test(bl)) break;
             benLines.push(bl);
         }
@@ -229,106 +232,146 @@ function parseGemBidPdfText(rawText) {
         out.inviting_authority_name = officeName || orgName || dept;
     }
 
-    // 5. Quantity, Contract Period, Type of Bid, Evaluation Method, Bid to RA
-    const qtyRaw = extractRightColumn(lines, /Total Quantity/i);
+    // 5. Quantity, Contract Period, Type of Bid, Evaluation Method, Bid to RA, RA Rule, Clarifications, Inspection, Clauses
+    const qtyRaw = extractRightColumn(tableLines, /Total Quantity/i);
     if (qtyRaw) {
         const qm = qtyRaw.match(/(\d+)/);
         if (qm) out.quantity = Number(qm[1]);
     }
-    const contractPeriod = extractRightColumn(lines, /Contract Period/i);
+    const contractPeriod = extractRightColumn(tableLines, /Contract Period/i);
     if (contractPeriod) out.period_of_work = contractPeriod;
 
-    const bidType = extractRightColumn(lines, /Type of Bid/i);
+    const bidType = extractRightColumn(tableLines, /Type of Bid/i);
     if (bidType) {
         out.bidding_type = bidType;
         out.no_of_covers = /single/i.test(bidType) ? 1 : 2;
     }
-    const evalMethod = extractRightColumn(lines, /Evaluation Method/i);
+    const evalMethod = extractRightColumn(tableLines, /Evaluation Method/i);
     if (evalMethod) out.evaluation_method = evalMethod;
 
-    const bidToRa = extractRightColumn(lines, /Bid to RA enabled/i);
+    const bidToRa = extractRightColumn(tableLines, /Bid to RA enabled/i);
     if (bidToRa) out.bid_to_ra = bidToRa;
 
+    const raRule = extractRightColumn(tableLines, /RA Quali(?:fi|ﬁ)cation Rule/i);
+    if (raRule) out.ra_qualification_rule = raRule;
+
+    const techClar = extractRightColumn(tableLines, /Time allowed for Technical/i);
+    if (techClar && /\d+\s*day/i.test(techClar)) out.tech_clarification_time = techClar;
+
+    const inspReq = extractRightColumn(tableLines, /Inspection Required/i);
+    if (inspReq && /^(yes|no)\b/i.test(inspReq)) out.inspection_required = inspReq;
+
+    const arbClause = extractRightColumn(tableLines, /Arbitration Clause/i);
+    if (arbClause && /^(yes|no)\b/i.test(arbClause)) out.arbitration_clause = arbClause;
+
+    const medClause = extractRightColumn(tableLines, /Mediation Clause/i);
+    if (medClause && /^(yes|no)\b/i.test(medClause)) out.mediation_clause = medClause;
+
+    const autoExtDays = extractRightColumn(tableLines, /Number of days for which Bid/i);
+    if (autoExtDays && /^\d+$/.test(autoExtDays)) out.auto_extension_days = `${autoExtDays} Days`;
+
     // 6. Eligibility: Turnover, OEM Turnover, Past Experience, MSE/Startup Relaxation, MII/MSE Preference
-    const minTurnover = extractRightColumn(lines, /Minimum Average Annual\s*(?:Financial\s*)?Turnover/i);
-    if (minTurnover) out.min_bidder_turnover = minTurnover;
+    // Strict validation: turnover values MUST contain numeric/Lakh/Crore units (never match boilerplate prose!)
+    const minTurnover = extractRightColumn(tableLines, /Minimum Average Annual\s*(?:Financial\s*)?Turnover/i);
+    if (minTurnover && /\d/.test(minTurnover) && minTurnover.length <= 45) out.min_bidder_turnover = minTurnover;
 
-    const oemTurnover = extractRightColumn(lines, /OEM Average Turnover/i);
-    if (oemTurnover) out.oem_turnover = oemTurnover;
+    const oemTurnover = extractRightColumn(tableLines, /OEM Average Turnover/i);
+    if (oemTurnover && /\d/.test(oemTurnover) && oemTurnover.length <= 45) out.oem_turnover = oemTurnover;
 
-    const pastExp = extractRightColumn(lines, /Years of Past Experience Required/i);
-    if (pastExp) out.past_experience_years = pastExp;
+    const pastExp = extractRightColumn(tableLines, /Years of Past Experience Required/i);
+    if (pastExp && /\d/.test(pastExp) && pastExp.length <= 40) out.past_experience_years = pastExp;
 
-    const mseRelax = extractRightColumn(lines, /MSE\s*Relaxation for Years Of Experience/i);
-    if (mseRelax) {
+    const mseRelax = extractRightColumn(tableLines, /MSE\s*Relaxation for Years\s*Of/i);
+    if (mseRelax && /^(yes|no)\b/i.test(mseRelax)) {
         out.mse_relaxation = mseRelax;
-        if (/yes/i.test(mseRelax)) out.emd_exemption_allowed = 'Yes';
+        if (/^yes/i.test(mseRelax)) out.emd_exemption_allowed = 'Yes';
     }
-    const startupRelax = extractRightColumn(lines, /Startup\s*Relaxation for Years Of Experience/i);
-    if (startupRelax) out.startup_relaxation = startupRelax;
+    const startupRelax = extractRightColumn(tableLines, /Startup\s*Relaxation for Years\s*Of/i);
+    if (startupRelax && /^(yes|no)\b/i.test(startupRelax)) out.startup_relaxation = startupRelax;
 
-    const miiPref = extractRightColumn(lines, /MII Purchase Preference/i);
-    if (miiPref) out.mii_purchase_preference = miiPref;
+    const miiPref = extractRightColumn(tableLines, /MII Purchase Preference/i);
+    if (miiPref && /^(yes|no)\b/i.test(miiPref)) out.mii_purchase_preference = miiPref;
 
-    const msePref = extractRightColumn(lines, /MSE Purchase Preference/i);
-    if (msePref) out.mse_purchase_preference = msePref;
+    const msePref = extractRightColumn(tableLines, /MSE Purchase Preference/i);
+    if (msePref && /^(yes|no)\b/i.test(msePref)) out.mse_purchase_preference = msePref;
 
     if (/EMD EXEMPTION/i.test(rawText) && !out.emd_exemption_allowed) {
         out.emd_exemption_allowed = 'Yes';
     }
 
-    // 7. Required Seller Documents
-    const docIdx = lines.findIndex(l => /Document required\s*from seller/i.test(l) || /Document required$/i.test(l.trim()));
+    // 7. Required Seller Documents (strictly stop before the *In case any bidder footnote!)
+    const docIdx = tableLines.findIndex(l => /Document required\s*from seller/i.test(l) || /Document required$/i.test(l.trim()));
     if (docIdx >= 0) {
         const docChunks = [];
-        for (let j = Math.max(0, docIdx - 3); j <= Math.min(lines.length - 1, docIdx + 4); j++) {
-            const seg = lines[j];
-            if (seg.length > 44) {
-                const rp = seg.slice(44).trim();
-                if (rp && !rp.startsWith('*') && !/In case any bidder|supporting documents to prove|evaluation by/i.test(rp)) {
-                    docChunks.push(rp);
-                }
+        for (let j = Math.max(0, docIdx - 3); j <= Math.min(tableLines.length - 1, docIdx + 4); j++) {
+            const seg = tableLines[j];
+            if (seg.length <= 46) continue;
+            // Detect right column cleanly (after 2+ spaces following col 42)
+            const rightMatch = seg.slice(42).match(/\s{2,}(.+)$/) || [null, seg.slice(48)];
+            const rp = String(rightMatch[1] || '').trim();
+            if (!rp) continue;
+            if (rp.startsWith('*') || /In case any bidder|supporting documents to prove|eligibility for exemption|evaluation by|the buyer$/i.test(rp)) {
+                break; // Stop immediately at the standard GeM exemption footnote!
             }
+            if (/^\d+\s*\/\s*\d+$|Bid Details/i.test(rp)) continue;
+            docChunks.push(rp);
         }
         const joinedDocs = docChunks.join(' ').replace(/\s+/g, ' ').trim();
-        if (joinedDocs.length > 5) {
+        if (joinedDocs.length > 3) {
             const docList = joinedDocs.split(',').map(s => s.trim()).filter(s => s.length >= 3 && s.length <= 90 && !/^\*/.test(s));
             if (docList.length > 0) out.required_documents = Array.from(new Set(docList)).slice(0, 12);
         }
     }
 
-    // 8. Consignee Address, Delivery Days & Pincode (extracts REAL Location & State!)
+    // 8. Consignee Officer, Clean Address, Delivery Days & Pincode (strictly skip header rows!)
     const consIdx = lines.findIndex(l => /Consignees\/Reporting Officer and Quantity/i.test(l));
     let consigneeBlock = '';
     if (consIdx >= 0) {
+        // Advance past the multi-line table header (find the "Reporting/Officer" or "Delivery Days" line)
+        let dataStart = consIdx + 1;
+        for (let j = consIdx + 1; j < Math.min(lines.length, consIdx + 10); j++) {
+            if (/Reporting\/Officer|Delivery\s*Days|पता\/Address/i.test(lines[j])) {
+                dataStart = j + 1;
+            }
+        }
         const blockLines = [];
-        for (let j = consIdx + 1; j < Math.min(lines.length, consIdx + 22); j++) {
+        for (let j = dataStart; j < Math.min(lines.length, dataStart + 16); j++) {
             const l = lines[j];
             if (/Buyer Added|Special Terms|Disclaimer|^\s*\d+\s*\/\s*\d+\s*$/i.test(l)) break;
-            blockLines.push(l);
+            if (l.trim()) blockLines.push(l);
         }
         consigneeBlock = blockLines.join('\n');
         // Extract 6-digit Indian pincode from consignee table
         const pinM = consigneeBlock.match(/\b([1-9]\d{5})\b/);
         if (pinM) out.pincode = pinM[1];
-        // Extract Delivery Days if present (last numeric column in consignee row e.g. 15, 30, 45, 60, 90)
-        const delivM = consigneeBlock.match(/\b(\d{1,3})\s*$/m);
-        if (delivM && Number(delivM[1]) >= 5 && Number(delivM[1]) <= 365 && !out.period_of_work) {
+        // Extract Delivery Days if present (last numeric column in consignee row e.g. 15, 30, 45, 60, 150)
+        const delivM = consigneeBlock.match(/\s(\d{1,3})\s*$/m);
+        if (delivM && Number(delivM[1]) >= 5 && Number(delivM[1]) <= 730 && !out.period_of_work) {
             out.period_of_work = `${delivM[1]} Days`;
         }
-        // Extract clean address text around pincode
-        if (pinM) {
-            const addrLines = blockLines
-                .filter(l => l.includes(pinM[1]) || /[A-Za-z]{4,}/.test(l))
-                .filter(l => !/S\.N|Consignee|Address|Quantity|Delivery/i.test(l))
-                .map(l => l.replace(/\*+/g, '').replace(/\s{2,}/g, ', ').trim())
-                .filter(Boolean);
-            const cleanAddr = cleanVal(addrLines.join(' ').replace(/,\s*,/g, ','));
-            if (cleanAddr && cleanAddr.length >= 6) {
-                out.consignee_address = cleanAddr.slice(0, 220);
-                if (!out.inviting_authority_address) out.inviting_authority_address = out.consignee_address;
-            }
+        // Extract clean Address column (chars ~34..72) & Officer column (chars ~12..34) cleanly without header fragments!
+        const addrParts = [];
+        const officerParts = [];
+        for (const l of blockLines) {
+            const offCol = l.slice(10, 36).replace(/\*+/g, '').trim();
+            const addrCol = l.slice(36, 74).replace(/\*+/g, '').trim();
+            if (offCol && !/^\d+$/.test(offCol)) officerParts.push(offCol);
+            if (addrCol && !/^\d+$/.test(addrCol)) addrParts.push(addrCol);
         }
+        const cleanOfficer = cleanVal(officerParts.join(' '));
+        const cleanAddr = cleanVal(addrParts.join(' ').replace(/,\s*,/g, ',').replace(/^,\s*/, ''));
+        if (cleanOfficer && cleanOfficer.length >= 3) out.consignee_officer = cleanOfficer.slice(0, 100);
+        if (cleanAddr && cleanAddr.length >= 6) {
+            out.consignee_address = cleanAddr.slice(0, 220);
+            if (!out.inviting_authority_address) out.inviting_authority_address = out.consignee_address;
+        }
+    }
+
+    // 9. Scope of Supply (from Buyer Added Bid Specific Terms, when published)
+    const scopeM = rawText.match(/Scope of supply\s*\([^)]*\)\s*:\s*([^\n]+(?:\n\s+[^\n]+)?)/i);
+    if (scopeM) {
+        const sc = cleanVal(scopeM[1]);
+        if (sc && sc.length >= 8) out.scope_of_supply = sc.slice(0, 260);
     }
 
     // Also scan full top 250 lines for pincode if not in consignee block
@@ -354,13 +397,15 @@ function parseGemBidPdfText(rawText) {
 
     // Build rich work description summarizing extracted specifications
     const descParts = [];
+    if (out.scope_of_supply) descParts.push(`Scope: ${out.scope_of_supply}`);
     if (out.org_chain) descParts.push(`Authority: ${out.org_chain}`);
     if (out.quantity) descParts.push(`Quantity: ${out.quantity}`);
-    if (out.period_of_work) descParts.push(`Period / Delivery: ${out.period_of_work}`);
+    if (out.period_of_work) descParts.push(`Delivery / Period: ${out.period_of_work}`);
     if (out.min_bidder_turnover) descParts.push(`Min Bidder Turnover: ${out.min_bidder_turnover}`);
     if (out.past_experience_years) descParts.push(`Past Experience: ${out.past_experience_years}`);
     if (out.epbg_percentage) descParts.push(`ePBG: ${out.epbg_percentage}%${out.epbg_duration_months ? ` (${out.epbg_duration_months} months)` : ''}`);
     if (out.evaluation_method) descParts.push(`Evaluation: ${out.evaluation_method}`);
+    if (out.ra_qualification_rule) descParts.push(`RA Rule: ${out.ra_qualification_rule}`);
     if (descParts.length > 0) out._rich_specs_summary = descParts.join(' | ');
 
     return out;
