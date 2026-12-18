@@ -338,40 +338,40 @@
                         <span class="text-[19px] font-black tracking-tight text-slate-950">Trade<span class="text-emerald-600">OS</span></span>
                         <span class="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider bg-slate-900 text-amber-300">India</span>
                     </div>
-                    <p class="text-[10px] text-slate-500 font-semibold hidden sm:block tracking-tight">Govt Tenders &amp; B2B Exchange</p>
+                    <p class="text-[10px] text-slate-500 font-semibold hidden 2xl:block tracking-tight">Govt Tenders &amp; B2B Exchange</p>
                 </div>
             </div>
 
-                        <div class="hidden xl:flex items-center gap-0.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/80 text-[12.5px] font-semibold">
-                <button type="button" onclick="switchMasterMode('marketplace'); setMarketplaceModule('all')" id="navLinkMarketplace" class="px-3 py-1.5 rounded-xl text-slate-950 bg-white font-bold shadow-xs ring-1 ring-slate-200/80 transition flex items-center gap-1.5 whitespace-nowrap">
+                        <div class="hidden xl:flex items-center gap-0.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200/80 text-[11.5px] 2xl:text-[12.5px] font-semibold">
+                <button type="button" onclick="switchMasterMode('marketplace'); setMarketplaceModule('all')" id="navLinkMarketplace" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-950 bg-white font-bold shadow-xs ring-1 ring-slate-200/80 transition flex items-center gap-1 whitespace-nowrap">
                     <span>Overview</span>
                 </button>
 
-                <button type="button" onclick="switchMasterMode('live')" id="navLinkLive" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
+                <button type="button" onclick="switchMasterMode('live')" id="navLinkLive" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    <span>Live Tenders</span>
-                    <span id="navLiveBadge" class="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-emerald-200/90">54.5k</span>
+                    <span>Live</span>
+                    <span id="navLiveBadge" class="hidden 2xl:inline-flex bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-emerald-200/90">54.5k</span>
                 </button>
 
-                <button type="button" onclick="switchMasterMode('closed')" id="navLinkClosed" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
+                <button type="button" onclick="switchMasterMode('closed')" id="navLinkClosed" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-box-archive text-rose-500 text-[10px]"></i>
                     <span>Closed</span>
-                    <span id="navClosedBadge" class="bg-rose-50 text-rose-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-rose-200/90">1.84L</span>
+                    <span id="navClosedBadge" class="hidden 2xl:inline-flex bg-rose-50 text-rose-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-rose-200/90">1.84L</span>
                 </button>
 
-                <button type="button" onclick="switchMasterMode('awarded')" id="navLinkTenders" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
+                <button type="button" onclick="switchMasterMode('awarded')" id="navLinkTenders" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <span>Awarded</span>
-                    <span id="navAwardedBadge" class="bg-amber-50 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-amber-200/90">4.39L</span>
+                    <span id="navAwardedBadge" class="hidden 2xl:inline-flex bg-amber-50 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-amber-200/90">4.39L</span>
                 </button>
 
-                <button type="button" onclick="openAiStudio()" id="navLinkAiStudio" class="px-3 py-1.5 rounded-xl text-slate-700 hover:text-slate-950 hover:bg-white/80 font-bold transition flex items-center gap-1.5 whitespace-nowrap">
+                <button type="button" onclick="openAiStudio()" id="navLinkAiStudio" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-700 hover:text-slate-950 hover:bg-white/80 font-bold transition flex items-center gap-1 whitespace-nowrap">
                     <i class="fa-solid fa-calculator text-emerald-700 text-[11px]"></i>
                     <span>BOQ Studio</span>
-                    <span class="px-1.5 py-0.5 bg-slate-900 text-white text-[9px] rounded-md font-mono font-bold uppercase tracking-wider">DSR</span>
+                    <span class="hidden 2xl:inline-flex px-1.5 py-0.5 bg-slate-900 text-white text-[9px] rounded-md font-mono font-bold uppercase tracking-wider">DSR</span>
                 </button>
 
                 <div class="relative group">
-                    <button type="button" id="navLinkServices" onclick="openServicesPage()" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 group-hover:bg-white group-hover:text-slate-950 transition flex items-center gap-1.5 whitespace-nowrap">
+                    <button type="button" id="navLinkServices" onclick="openServicesPage()" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 group-hover:bg-white group-hover:text-slate-950 transition flex items-center gap-1 whitespace-nowrap">
                         <span>Services</span>
                         <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 transition-transform duration-200 group-hover:rotate-180 group-hover:text-slate-700"></i>
                     </button>
@@ -481,22 +481,22 @@
                     </div>
                 </div>
 
-                <button type="button" onclick="switchTab('organisations')" id="navLinkOrganisations" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
+                <button type="button" onclick="switchTab('organisations')" id="navLinkOrganisations" class="px-2.5 2xl:px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1 whitespace-nowrap">
                     <span>Organisations</span>
                 </button>
             </div>
 
-                        <div class="flex items-center gap-2 shrink-0">
+                        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div class="hidden sm:flex items-center gap-1.5">
-                    <button type="button" onclick="openRfqWorkspaceModal()" class="relative w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 border border-slate-200/80 transition flex items-center justify-center" title="View Quotes & RFQs">
+                    <button type="button" onclick="openRfqWorkspaceModal()" class="hidden 2xl:flex relative w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 border border-slate-200/80 transition items-center justify-center" title="View Quotes & RFQs">
                         <i class="fa-solid fa-scale-balanced text-xs"></i>
                         <span id="navBadgeRfqs" class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[9px] font-mono font-bold flex items-center justify-center ring-2 ring-white">1</span>
                     </button>
-                    <button type="button" onclick="openOrdersWorkspaceModal()" class="relative w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 border border-slate-200/80 transition flex items-center justify-center" title="Work Orders & Inspections">
+                    <button type="button" onclick="openOrdersWorkspaceModal()" class="hidden 2xl:flex relative w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-600 hover:text-slate-900 border border-slate-200/80 transition items-center justify-center" title="Work Orders & Inspections">
                         <i class="fa-solid fa-file-signature text-xs"></i>
                         <span id="navBadgeOrders" class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-slate-900 text-white text-[9px] font-mono font-bold flex items-center justify-center ring-2 ring-white">1</span>
                     </button>
-                    <button type="button" onclick="openPostRfqModal()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold btn-shimmer px-3.5 py-2 rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 whitespace-nowrap">
+                    <button type="button" onclick="openPostRfqModal()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold btn-shimmer px-3 py-2 rounded-xl text-xs shadow-xs transition flex items-center gap-1.5 whitespace-nowrap">
                         <i class="fa-solid fa-plus text-[10px] text-amber-400"></i>
                         <span>Post RFQ</span>
                     </button>
@@ -517,7 +517,7 @@
                 </button>
                 <button onclick="closeMobileMenu(); switchMasterMode('live')" class="px-3 py-2.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-left flex items-center justify-between">
                     <span>Live Tenders</span>
-                    <span id="mobileLiveBadge" class="font-mono text-[10px]">36k</span>
+                    <span id="mobileLiveBadge" class="font-mono text-[10px]">54.5k</span>
                 </button>
                 <button onclick="closeMobileMenu(); switchMasterMode('closed')" class="px-3 py-2.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-left flex items-center justify-between">
                     <span>Closed Tenders</span>
@@ -2386,7 +2386,7 @@
     </footer>
 
         <div id="deepModal" onclick="handleModalBackdropClick(event)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[70] hidden flex items-center justify-center p-1.5 sm:p-4">
-        <div class="bg-white rounded-xl sm:rounded-2xl max-w-[92rem] w-full h-[94vh] sm:h-auto sm:max-h-[96vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden transform transition-all" onclick="event.stopPropagation()">
+        <div class="bg-white rounded-xl sm:rounded-2xl max-w-[92rem] w-full h-[94vh] lg:h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden transform transition-all" onclick="event.stopPropagation()">
                         <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-teal-950 text-white p-2.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-slate-700 shrink-0">
                 <div class="flex items-center space-x-2.5 min-w-0 flex-1 sm:flex-initial">
                     <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-teal-500/20 text-teal-400 flex items-center justify-center text-sm sm:text-base border border-teal-500/30 shadow-inner shrink-0">
