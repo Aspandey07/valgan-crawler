@@ -867,8 +867,8 @@ async function trySyncNgGepnicPublicApi(portal, reconReport) {
  */
 async function syncPrimaryPortal(portal, cursor, reconReport) {
     console.log(`\n====================================================================`);
-    console.log(`🏛️ [NIC-Primary] Syncing Mandatory Portal: ${portal.name}`);
-    console.log(`   URL: ${portal.appUrl}`);
+    console.log(`[NIC-Primary] Syncing Mandatory Portal: ${portal.name}`);
+    console.log(` URL: ${portal.appUrl}`);
     console.log(`====================================================================`);
 
     // Step 1: Probe home & initialize JSESSIONID FIRST (avoids loading 45 MB DB into RAM during NIC maintenance!)
@@ -1058,7 +1058,7 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
                 newlyAdded++;
             }
         }
-        console.log(`  ✨ [${portal.id}] Latest Active Feed checked: ${latestRows.length} notices (${newlyAdded} new).`);
+        console.log(` [${portal.id}] Latest Active Feed checked: ${latestRows.length} notices (${newlyAdded} new).`);
     }
 
     logAudit(`[${portal.id}] Official Live Organisations Discovered: ${officialOrgs.length} | Official Active Tenders: ${officialActiveSum}`);
@@ -1079,7 +1079,7 @@ async function syncPrimaryPortal(portal, cursor, reconReport) {
 
     for (let oi = startIdx; oi < endIdx; oi++) {
         const org = officialOrgs[oi];
-        console.log(`  🏢 [${portal.id} Org ${oi + 1}/${officialOrgs.length}] ${org.orgName.slice(0, 55)} (Official: ${org.officialCount})`);
+        console.log(` [${portal.id} Org ${oi + 1}/${officialOrgs.length}] ${org.orgName.slice(0, 55)} (Official: ${org.officialCount})`);
 
         let pageUrl = org.href;
         let pageNum = 1;
@@ -1267,7 +1267,7 @@ async function runContinuousLoop() {
         }
 
         const waitMs = anyOnline ? NORMAL_CYCLE_PAUSE_MS : MAINTENANCE_RETRY_MS;
-        console.log(`\n💤 [NIC-Primary] Cycle complete (Any Online: ${anyOnline}). Next check in ${Math.round(waitMs / 60000)} min...`);
+        console.log(`\n[NIC-Primary] Cycle complete (Any Online: ${anyOnline}). Next check in ${Math.round(waitMs / 60000)} min...`);
         await sleep(waitMs);
     }
 }

@@ -718,7 +718,7 @@ function initializeSeedData() {
     writeData('quotes', SEED_QUOTES);
     writeData('orders', SEED_ORDERS);
     writeData('transactions', SEED_TRANSACTIONS);
-    console.log('✅ TradeOS Marketplace seed data initialized successfully!');
+    console.log('TradeOS Marketplace seed data initialized successfully!');
 }
 
 initializeSeedData();

@@ -1468,9 +1468,9 @@ app.listen(PORT, BIND_HOST, () => {
     // Pre-warm active tenders cache so /live-tenders responds in < 1ms
     setTimeout(() => {
         try {
-            console.log('⚡ Pre-warming live tenders cache for instantaneous query responses...');
+            console.log('Pre-warming live tenders cache for instantaneous query responses...');
             storage.query({ type: 'all_active', page: 1, limit: 20 });
-            console.log('✅ Live tenders cache warmed. Zero-latency active queries enabled.');
+            console.log('Live tenders cache warmed. Zero-latency active queries enabled.');
         } catch(e) {
             console.error('Error during cache warmup:', e.message);
         }

@@ -316,20 +316,20 @@ function flushFreshBatch(newDocs, knownKeys) {
 }
 
 async function harvestLiveTenders() {
-    console.log('================================================================');
-    console.log('🚀 TradeOS Real-Time Live Tenders Harvester (v4 Proven Engine)');
-    console.log('🎯 Target: GeM Ongoing Bids (45,000+ Live Central & State Tenders)');
-    console.log('================================================================');
+    console.log('----------------------------------------------------------------');
+    console.log('TradeOS Real-Time Live Tenders Harvester (v4 Proven Engine)');
+    console.log('Target: GeM Ongoing Bids (45,000+ Live Central & State Tenders)');
+    console.log('----------------------------------------------------------------');
 
     const cursor = loadCursor();
     if (cursor.cooldown_until && Date.now() < cursor.cooldown_until) {
         const minsLeft = Math.ceil((cursor.cooldown_until - Date.now()) / 60000);
-        console.log(`🛡️ [Polite Cooldown Active] Sleeping ${minsLeft}m more to protect GeM IP reputation.`);
+        console.log(`[Polite Cooldown Active] Sleeping ${minsLeft}m more to protect GeM IP reputation.`);
         return;
     }
 
     const knownKeys = loadGlobalActiveKeys();
-    console.log(`🧠 Cross-DB Guard initialized (${knownKeys.size.toLocaleString()} normalized unique keys protected).`);
+    console.log(`Cross-DB Guard initialized (${knownKeys.size.toLocaleString()} normalized unique keys protected).`);
 
     if (!cursor.slice_pages || typeof cursor.slice_pages !== 'object') cursor.slice_pages = {};
     let sliceIdx = Number.isInteger(cursor.slice_index) ? cursor.slice_index : 0;
@@ -362,7 +362,7 @@ async function harvestLiveTenders() {
     try {
         let activeSlice = GEM_LIVE_SLICES[sliceIdx];
         let currentPage = Math.min(480, Math.max(1, Number(cursor.slice_pages[activeSlice.name]) || 1));
-        console.log(`📍 Starting Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
+        console.log(`Starting Slice [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}]: ${activeSlice.name} | Page ${currentPage} | Cycle #${cursor.cycle || 1}`);
 
         while (pagesSucceeded < MAX_PAGES_THIS_SHIFT && (Date.now() - shiftStart) < MAX_SHIFT_MS && !rateLimited) {
             try {
@@ -406,7 +406,7 @@ async function harvestLiveTenders() {
 
                 if (!res.ok) {
                     consecutiveFailures++;
-                    console.log(`  ⚠️ Page ${currentPage} skipped (${res.msg || res.status}). Preserving cursor.`);
+                    console.log(` Page ${currentPage} skipped (${res.msg || res.status}). Preserving cursor.`);
                     await closeSession();
                     if (consecutiveFailures >= 3) break;
                     await jitter(3000, 4500);
@@ -426,7 +426,7 @@ async function harvestLiveTenders() {
                     if (sliceIdx === 0) cursor.cycle = (cursor.cycle || 1) + 1;
                     activeSlice = GEM_LIVE_SLICES[sliceIdx];
                     currentPage = Math.min(480, Math.max(1, Number(cursor.slice_pages[activeSlice.name]) || 1));
-                    console.log(`  ↪️ Slice finished. Rotating to [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}] ${activeSlice.name} | Page ${currentPage}`);
+                    console.log(` ↪️ Slice finished. Rotating to [${sliceIdx + 1}/${GEM_LIVE_SLICES.length}] ${activeSlice.name} | Page ${currentPage}`);
                 } else {
                     collected.push(...docs);
                     currentPage++;
@@ -440,14 +440,14 @@ async function harvestLiveTenders() {
                     } else {
                         cursor.slice_pages[activeSlice.name] = currentPage;
                     }
-                    console.log(`  ✅ Page fetched [${activeSlice.name}] -> Next Page: ${currentPage} | Total collected: ${collected.length} bids`);
+                    console.log(` Page fetched [${activeSlice.name}] -> Next Page: ${currentPage} | Total collected: ${collected.length} bids`);
                 }
 
                 // Pause politely 1.4-2.4s before next page (strictly sequential 1x — zero bursts!)
                 await jitter(1400, 2400);
             } catch (stepErr) {
                 consecutiveFailures++;
-                console.log(`  ⚠️ Session glitch on Page ${currentPage} (${stepErr.message.slice(0, 60)}). Recovering cleanly...`);
+                console.log(` Session glitch on Page ${currentPage} (${stepErr.message.slice(0, 60)}). Recovering cleanly...`);
                 await closeSession();
                 if (consecutiveFailures >= 3) break;
                 await jitter(2500, 3800);
@@ -460,7 +460,7 @@ async function harvestLiveTenders() {
 
         if (rateLimited) {
             cursor.cooldown_until = Date.now() + 30 * 60 * 1000;
-            console.warn(`🛡️ [Polite Cooldown] GeM returned HTTP ${rateLimitStatus}! Entering 30-min cooldown automatically.`);
+            console.warn(`[Polite Cooldown] GeM returned HTTP ${rateLimitStatus}! Entering 30-min cooldown automatically.`);
         } else {
             cursor.cooldown_until = 0;
         }
@@ -472,10 +472,10 @@ async function harvestLiveTenders() {
         cursor.total_harvested = (cursor.total_harvested || 0) + flushed.saved;
         saveCursor(cursor);
 
-        console.log(`🏛️ GeM Ongoing: ${globalNumFound.toLocaleString()} | Pages OK: ${pagesSucceeded}/${MAX_PAGES_THIS_SHIFT} | Collected: ${collected.length} bids`);
+        console.log(`GeM Ongoing: ${globalNumFound.toLocaleString()} | Pages OK: ${pagesSucceeded}/${MAX_PAGES_THIS_SHIFT} | Collected: ${collected.length} bids`);
         if (flushed.saved > 0) {
-            console.log(`💾 Flushing ${flushed.saved} fresh live tenders to disk...`);
-            console.log(`✅ Success! Updated ${MASS_DB_PATH} with ${flushed.total} total live tenders.`);
+            console.log(`Flushing ${flushed.saved} fresh live tenders to disk...`);
+            console.log(`Success! Updated ${MASS_DB_PATH} with ${flushed.total} total live tenders.`);
         } else {
             console.log(`ℹ️ Retrieved ${collected.length} bids (0 new — all already in DB).`);
         }

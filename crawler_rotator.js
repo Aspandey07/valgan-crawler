@@ -81,11 +81,11 @@ async function runShift(crawler) {
     persistRotatorStatus({ status: 'RUNNING', last_progress: `Starting shift: ${crawler.name}` });
 
     if (!fs.existsSync(crawler.script)) {
-        log(`⚠️ Script not found: ${crawler.script}, skipping to next.`);
+        log(`Script not found: ${crawler.script}, skipping to next.`);
         return;
     }
 
-    log(`🚀 Starting Shift: ${crawler.name} (Window: ${crawler.durationMs / 60000} mins)`);
+    log(`Starting Shift: ${crawler.name} (Window: ${crawler.durationMs / 60000} mins)`);
 
     return new Promise((resolve) => {
         const chromePath = process.platform === 'win32'
@@ -132,7 +132,7 @@ async function runShift(crawler) {
         activeChild.stderr.on('data', (d) => {
             const errLine = d.toString().trim();
             if (!errLine.includes('DevTools') && !errLine.includes('DeprecationWarning')) {
-                log(`⚠️ [${crawler.name} ERR] ${errLine.slice(0, 120)}`);
+                log(`[${crawler.name} ERR] ${errLine.slice(0, 120)}`);
             }
         });
 
@@ -167,7 +167,7 @@ async function runShift(crawler) {
             clearTimeout(timer);
             killChildTree(activeChild);
             activeChild = null;
-            log(`✅ ${crawler.name} shift ended (Code: ${code}). Memory freed.`);
+            log(`${crawler.name} shift ended (Code: ${code}). Memory freed.`);
             resolve();
         });
     });
@@ -175,8 +175,8 @@ async function runShift(crawler) {
 
 async function startRotation() {
     log(`================================================================`);
-    log(`🔄 TradeOS Continuous Rotating Crawler Engine Started`);
-    log(`🛡️ 1-vCPU Safe Mode Active: Single-process shifts to keep RAM & CPU free`);
+    log(`TradeOS Continuous Rotating Crawler Engine Started`);
+    log(`1-vCPU Safe Mode Active: Single-process shifts to keep RAM & CPU free`);
     log(`================================================================`);
 
     let completedFullCycles = 0;
@@ -185,7 +185,7 @@ async function startRotation() {
         try {
             await runShift(crawler);
         } catch (err) {
-            log(`💥 Error during ${crawler.name} shift: ${err.message}`);
+            log(`Error during ${crawler.name} shift: ${err.message}`);
         }
 
         currentIndex = (currentIndex + 1) % CRAWLERS.length;
@@ -194,7 +194,7 @@ async function startRotation() {
         if (currentIndex === 0) {
             completedFullCycles++;
             if (completedFullCycles % 4 === 0) {
-                log(`🧹 Running Automatic Active Tender Expiry Cleaner (Cycle #${completedFullCycles})...`);
+                log(`Running Automatic Active Tender Expiry Cleaner (Cycle #${completedFullCycles})...`);
                 try {
                     await runShift({
                         name: 'Active Expiry Cleaner',
@@ -204,7 +204,7 @@ async function startRotation() {
                 } catch (e) {}
             }
             if (completedFullCycles % 8 === 0) {
-                log(`🔍 Periodic Legacy NIC Zone Watchdog (Cycle #${completedFullCycles})...`);
+                log(`Periodic Legacy NIC Zone Watchdog (Cycle #${completedFullCycles})...`);
                 for (const w of LEGACY_WATCHDOG_CRAWLERS) {
                     try { await runShift(w); } catch (e) {}
                     await new Promise(r => setTimeout(r, 3000));
@@ -214,7 +214,7 @@ async function startRotation() {
 
         const pauseMs = Number(crawler.cooldownMs) || 45 * 1000;
         persistRotatorStatus({ status: 'COOLDOWN', last_progress: `Low-CPU breathing pause (${Math.round(pauseMs / 1000)}s) before ${CRAWLERS[currentIndex]?.name}` });
-        log(`💤 Low-CPU Safe Mode breathing pause (${Math.round(pauseMs / 1000)}s) to keep Hostinger CPU usage low...`);
+        log(`Low-CPU Safe Mode breathing pause (${Math.round(pauseMs / 1000)}s) to keep Hostinger CPU usage low...`);
         await new Promise(r => setTimeout(r, pauseMs));
     }
 }

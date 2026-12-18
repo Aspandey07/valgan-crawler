@@ -623,7 +623,7 @@ function buildDeterministicDocReply({ parsed, liveIntel, docText, question, file
         if (liveIntel.matchedSuppliers.length > 0) {
             parts.push('**Verified TradeOS Suppliers:**');
             liveIntel.matchedSuppliers.forEach((s, i) => {
-                parts.push(`${i + 1}. **${s.name}** (${s.city || 'Pan-India'}) — ${s.specialties || 'Verified Material & Supply'}${s.verified ? ' ✓' : ''}`);
+                parts.push(`${i + 1}. **${s.name}** (${s.city || 'Pan-India'}) — ${s.specialties || 'Verified Material & Supply'}${s.verified ? ' ' : ''}`);
             });
         }
 
@@ -734,7 +734,7 @@ function buildDeterministicDocReply({ parsed, liveIntel, docText, question, file
     parts.push(`_${docBadge} | Extracted ${Number(extractMeta ? extractMeta.charCount : docText.length).toLocaleString('en-IN')} chars_`);
 
     if (!docText || docText.replace(/\s+/g, '').length < 25) {
-        parts.push('⚠️ Is file/image mein clear readable text bahut kam mila. Kripya clear/high-resolution Tender PDF ya clear NIT/BOQ screenshot upload karein, ya apna question type karein.');
+        parts.push('Is file/image mein clear readable text bahut kam mila. Kripya clear/high-resolution Tender PDF ya clear NIT/BOQ screenshot upload karein, ya apna question type karein.');
         return parts.join('\n');
     }
 

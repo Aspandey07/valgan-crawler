@@ -146,7 +146,7 @@ function saveHarvestedBatch(tenders) {
             uniqueNew.push(t);
         }
         if (uniqueNew.length === 0) {
-            console.log('  [Dedup] All tenders in batch already exist on disk. 0 duplicates written.');
+            console.log(' [Dedup] All tenders in batch already exist on disk. 0 duplicates written.');
             return 0;
         }
         const streamFile = path.join(__dirname, 'data', 'awarded_tenders_stream.jsonl');
@@ -250,11 +250,11 @@ async function harvest() {
         cursor.cycle = (cursor.cycle || 1) + 1;
     }
 
-    console.log('====================================================================');
-    console.log('🚀 MULTI-ORGANIZATION BALANCED GeM AWARDED TENDERS HARVESTER');
-    console.log(`⚡ Concurrency: ${CONCURRENCY}x Parallel Requests | Target Window: 2.5 Min / 5 Pages Max`);
-    console.log(`📋 Total Target Segments: ${TARGETS.length} (Ministries + PSUs + Education + States)`);
-    console.log(`📍 Resuming Segment #${startIndex + 1} (${TARGETS[startIndex].name}) | Cycle #${cursor.cycle}`);
+    console.log('----------------------------------------------------------------');
+    console.log('MULTI-ORGANIZATION BALANCED GeM AWARDED TENDERS HARVESTER');
+    console.log(`Concurrency: ${CONCURRENCY}x Parallel Requests | Target Window: 2.5 Min / 5 Pages Max`);
+    console.log(`Total Target Segments: ${TARGETS.length} (Ministries + PSUs + Education + States)`);
+    console.log(`Resuming Segment #${startIndex + 1} (${TARGETS[startIndex].name}) | Cycle #${cursor.cycle}`);
     console.log('====================================================================\n');
 
     await crawler.initSession();
@@ -279,8 +279,8 @@ async function harvest() {
         let page = checkFrontPageFirst ? 1 : deepPage;
 
         console.log(`\n--------------------------------------------------------------------`);
-        console.log(`🎯 [${tIdx + 1}/${TARGETS.length}] Harvesting: ${target.name} (Query: "${target.query}")`);
-        console.log(`   Type: ${target.type.toUpperCase()} | Starting at Page: ${page}${checkFrontPageFirst ? ` (then deep Page ${deepPage})` : ''} | Previous Total: ${targetCursor.total_harvested || 0}`);
+        console.log(`[${tIdx + 1}/${TARGETS.length}] Harvesting: ${target.name} (Query: "${target.query}")`);
+        console.log(` Type: ${target.type.toUpperCase()} | Starting at Page: ${page}${checkFrontPageFirst ? ` (then deep Page ${deepPage})` : ''} | Previous Total: ${targetCursor.total_harvested || 0}`);
         console.log(`--------------------------------------------------------------------`);
 
         let targetAdded = 0;
@@ -306,7 +306,7 @@ async function harvest() {
                 }
 
                 if (!pageResult || !pageResult.docs || pageResult.docs.length === 0) {
-                    console.log(`\n🏁 [${target.name}] End of portal records reached at page ${page}. Resetting page to 1 for next cycle.`);
+                    console.log(`\n[${target.name}] End of portal records reached at page ${page}. Resetting page to 1 for next cycle.`);
                     targetCursor.last_page = 1;
                     saveCursor(cursor);
                     break;
@@ -336,7 +336,7 @@ async function harvest() {
                     
                     // Skip faster after 3 consecutive all-duplicate pages so we never stall on overlapping segments
                     if (consecutiveDuplicatePages >= 3) {
-                        console.log(`⚡ [${target.name}] Streak of duplicates reached. Moving to next target.`);
+                        console.log(`[${target.name}] Streak of duplicates reached. Moving to next target.`);
                         targetCursor.last_page = page + 1;
                         saveCursor(cursor);
                         break;
@@ -426,7 +426,7 @@ async function harvest() {
                             targetAdded++;
                             grandTotalAdded++;
                             const orgDisplay = (item.department || item.ministry || 'Govt').slice(0, 30);
-                            process.stdout.write(`  + [${item.rank}] ${item.tender_id} | ${orgDisplay} -> ${item.awarded_person_name.slice(0, 20)} (${item.awarded_value_formatted})\n`);
+                            process.stdout.write(` + [${item.rank}] ${item.tender_id} | ${orgDisplay} -> ${item.awarded_person_name.slice(0, 20)} (${item.awarded_value_formatted})\n`);
                         }
                     }
 
@@ -455,7 +455,7 @@ async function harvest() {
 
                 // Check if page reaches end of available records
                 if (page * 10 >= totalFound) {
-                    console.log(`\n🏁 [${target.name}] Reached end of available results (${totalFound} total). Resetting to page 1 for next cycle.`);
+                    console.log(`\n[${target.name}] Reached end of available results (${totalFound} total). Resetting to page 1 for next cycle.`);
                     targetCursor.last_page = 1;
                     saveCursor(cursor);
                     break;
@@ -482,7 +482,7 @@ async function harvest() {
                 if (/403|429|503|blocked|denied/i.test(errMsg)) {
                     consecutiveRateLimits++;
                     const backoffMin = Math.min(60, 15 * Math.pow(2, Math.max(0, consecutiveRateLimits - 1)));
-                    console.warn(`🛡️ [WAF Rate-Limit Cooldown] Pausing GeM Awarded crawler for ${backoffMin} mins (status hits: ${consecutiveRateLimits})...`);
+                    console.warn(`[WAF Rate-Limit Cooldown] Pausing GeM Awarded crawler for ${backoffMin} mins (status hits: ${consecutiveRateLimits})...`);
                     await new Promise(r => setTimeout(r, backoffMin * 60 * 1000));
                     await crawler.initSession().catch(() => {});
                     break;
@@ -505,7 +505,7 @@ async function harvest() {
             await jitterSleep(1400, 2200);
         }
 
-        console.log(`✅ [${target.name}] Pass complete. Added ${targetAdded} fresh awarded tenders (Current page cursor: ${targetCursor.last_page}).`);
+        console.log(`[${target.name}] Pass complete. Added ${targetAdded} fresh awarded tenders (Current page cursor: ${targetCursor.last_page}).`);
         cursor.last_target_index = (tIdx + 1) % TARGETS.length;
         cursor.last_target_name = target.name;
         cursor.total_harvested = (cursor.total_harvested || 0) + targetAdded;
@@ -515,7 +515,7 @@ async function harvest() {
         await jitterSleep(3000, 5000);
     }
 
-    console.log(`\n🎉 Full cycle of all ${TARGETS.length} organizations & states finished! Total added in this run: ${grandTotalAdded}. Starting next cycle...\n`);
+    console.log(`\nFull cycle of all ${TARGETS.length} organizations & states finished! Total added in this run: ${grandTotalAdded}. Starting next cycle...\n`);
     // Recursive loop for 24/7 continuous balanced harvesting (30s rest between full cycles)
     setTimeout(harvest, 30000);
 }

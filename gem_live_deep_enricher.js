@@ -458,7 +458,7 @@ function saveOverridesMap(updatesObj) {
         fs.renameSync(tmp, OVERRIDES_FILE);
         return current;
     } catch (e) {
-        console.error('⚠️ Failed saving live enrich overrides:', e.message);
+        console.error('Failed saving live enrich overrides:', e.message);
         return null;
     }
 }
@@ -642,19 +642,19 @@ async function enrichSingleGemTender(tender, opts = {}) {
 }
 
 async function runDeepEnrichmentShift() {
-    console.log('================================================================');
-    console.log('🔍 TradeOS GeM Live Deep Bid-PDF Enricher (1-vCPU Safe Mode)');
-    console.log('================================================================');
+    console.log('----------------------------------------------------------------');
+    console.log('TradeOS GeM Live Deep Bid-PDF Enricher (1-vCPU Safe Mode)');
+    console.log('----------------------------------------------------------------');
 
     const st = loadState();
     if (st.cooldown_until && Date.now() < st.cooldown_until) {
         const mins = Math.ceil((st.cooldown_until - Date.now()) / 60000);
-        console.log(`🛡️ Polite cooldown active (${mins}m remaining). Skipping shift.`);
+        console.log(`Polite cooldown active (${mins}m remaining). Skipping shift.`);
         return;
     }
 
     if (!fs.existsSync(MASS_DB_PATH)) {
-        console.log('⚠️ Mass DB not found:', MASS_DB_PATH);
+        console.log('Mass DB not found:', MASS_DB_PATH);
         return;
     }
 
@@ -663,7 +663,7 @@ async function runDeepEnrichmentShift() {
         const parsed = JSON.parse(fs.readFileSync(MASS_DB_PATH, 'utf8'));
         dbArr = Array.isArray(parsed) ? parsed : Object.values(parsed);
     } catch (e) {
-        console.error('❌ Failed reading mass DB:', e.message);
+        console.error('Failed reading mass DB:', e.message);
         return;
     }
 
@@ -692,11 +692,11 @@ async function runDeepEnrichmentShift() {
     const candidates = primaryCandidates.concat(defenceCandidates).slice(0, MAX_PER_SHIFT);
 
     if (candidates.length === 0) {
-        console.log('✅ All GeM Live /B/ tenders are already deep-enriched!');
+        console.log('All GeM Live /B/ tenders are already deep-enriched!');
         return;
     }
 
-    console.log(`🎯 Selected ${candidates.length} Page-1 priority un-enriched GeM Live /B/ tenders.`);
+    console.log(`Selected ${candidates.length} Page-1 priority un-enriched GeM Live /B/ tenders.`);
 
     let doneCount = 0, estCount = 0, emdCount = 0, stateCount = 0;
     for (let i = 0; i < candidates.length; i++) {
@@ -708,12 +708,12 @@ async function runDeepEnrichmentShift() {
             if (res.fields.estimate_value > 0) estCount++;
             if (res.fields.emd_amount > 0) emdCount++;
             if (res.fields.state && res.fields.state !== 'National') stateCount++;
-            console.log(`  ✅ [${i + 1}/${candidates.length}] ${t.tender_id} | Est:${res.fields.estimate_value || '-'} | EMD:${res.fields.emd_amount || '-'} | ePBG:${res.fields.epbg_percentage || '-'}% | State:${res.fields.state || '-'} | Pin:${res.fields.pincode || '-'} | Open:${res.fields.bid_opening_date || '-'}`);
+            console.log(` [${i + 1}/${candidates.length}] ${t.tender_id} | Est:${res.fields.estimate_value || '-'} | EMD:${res.fields.emd_amount || '-'} | ePBG:${res.fields.epbg_percentage || '-'}% | State:${res.fields.state || '-'} | Pin:${res.fields.pincode || '-'} | Open:${res.fields.bid_opening_date || '-'}`);
         } else if (res.rateLimited) {
-            console.log(`  🛡️ Rate guard triggered. Stopping shift cleanly.`);
+            console.log(` Rate guard triggered. Stopping shift cleanly.`);
             break;
         } else {
-            console.log(`  ⚠️ [${i + 1}/${candidates.length}] ${t.tender_id} skipped: ${res.reason || res.error || 'unavailable'}`);
+            console.log(` [${i + 1}/${candidates.length}] ${t.tender_id} skipped: ${res.reason || res.error || 'unavailable'}`);
         }
         if (i + 1 < candidates.length && (Date.now() - shiftStart) < (MAX_SHIFT_MS - 35000)) {
             await jitter(31500, 35000);
@@ -721,14 +721,14 @@ async function runDeepEnrichmentShift() {
     }
 
     const latestSt = loadState();
-    console.log(`💾 Shift complete: ${doneCount} enriched (EstVal: ${estCount}, EMD: ${emdCount}, RealState: ${stateCount}) | Lifetime enriched: ${latestSt.total_enriched}`);
+    console.log(`Shift complete: ${doneCount} enriched (EstVal: ${estCount}, EMD: ${emdCount}, RealState: ${stateCount}) | Lifetime enriched: ${latestSt.total_enriched}`);
 }
 
 if (require.main === module) {
     runDeepEnrichmentShift()
         .then(() => process.exit(0))
         .catch((e) => {
-            console.error('💥 Enricher error:', e.message);
+            console.error('Enricher error:', e.message);
             process.exit(1);
         });
 }

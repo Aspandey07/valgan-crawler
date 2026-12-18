@@ -86,10 +86,10 @@ function runActiveExpiryCleaner() {
     startOfToday.setHours(0, 0, 0, 0);
     const startOfTodayMs = startOfToday.getTime();
 
-    console.log('================================================================');
-    console.log('🧹 TradeOS Active Tender Expiry Cleaner & Archiver');
-    console.log(`📅 Cutoff (Keep closing_date >= ${startOfToday.toISOString().slice(0, 10)})`);
-    console.log('================================================================');
+    console.log('----------------------------------------------------------------');
+    console.log('TradeOS Active Tender Expiry Cleaner & Archiver');
+    console.log(`Cutoff (Keep closing_date >= ${startOfToday.toISOString().slice(0, 10)})`);
+    console.log('----------------------------------------------------------------');
 
     fs.mkdirSync(DATA_DIR, { recursive: true });
     let totalBefore = 0;
@@ -161,10 +161,10 @@ function runActiveExpiryCleaner() {
                 fs.renameSync(tmp, filePath);
             }
 
-            console.log(`  ✅ ${fileName.padEnd(24)} | Before: ${String(before).padEnd(6)} | Active Open: ${String(kept).padEnd(6)} | Archived Expired: ${expiredBatch.length}`);
+            console.log(` ${fileName.padEnd(24)} | Before: ${String(before).padEnd(6)} | Active Open: ${String(kept).padEnd(6)} | Archived Expired: ${expiredBatch.length}`);
             fileReports.push({ file: fileName, before, open_kept: kept, expired_archived: expiredBatch.length });
         } catch (err) {
-            console.error(`  ⚠️ Failed cleaning ${fileName}: ${err.message}`);
+            console.error(` Failed cleaning ${fileName}: ${err.message}`);
             fileReports.push({ file: fileName, error: err.message });
         }
     }
@@ -184,7 +184,7 @@ function runActiveExpiryCleaner() {
     fs.writeFileSync(tmpR, JSON.stringify(report, null, 2), 'utf8');
     fs.renameSync(tmpR, REPORT_FILE);
 
-    console.log(`🏁 Cleanup complete in ${elapsed}s | Live Open Active: ${totalKept.toLocaleString()} | Archived Expired: ${totalArchived.toLocaleString()}`);
+    console.log(`Cleanup complete in ${elapsed}s | Live Open Active: ${totalKept.toLocaleString()} | Archived Expired: ${totalArchived.toLocaleString()}`);
     return report;
 }
 

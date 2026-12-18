@@ -122,10 +122,10 @@ async function fetchOneState(portal) {
 }
 
 async function harvestAllStateNgPortals() {
-    console.log('================================================================');
-    console.log('🏛️ TradeOS All-India State NG-GePNIC Direct JSON Harvester');
-    console.log(`🎯 Scanning ${STATE_PORTALS.length} State & UT NIC Portals...`);
-    console.log('================================================================');
+    console.log('----------------------------------------------------------------');
+    console.log('TradeOS All-India State NG-GePNIC Direct JSON Harvester');
+    console.log(`Scanning ${STATE_PORTALS.length} State & UT NIC Portals...`);
+    console.log('----------------------------------------------------------------');
 
     // Fetch all 26 states in parallel batches of 6
     const stateResults = [];
@@ -136,7 +136,7 @@ async function harvestAllStateNgPortals() {
     }
 
     const liveStates = stateResults.filter(s => s.live);
-    console.log(`✅ Found ${liveStates.length}/${STATE_PORTALS.length} State Portals LIVE on NG-GePNIC JSON APIs.`);
+    console.log(`Found ${liveStates.length}/${STATE_PORTALS.length} State Portals LIVE on NG-GePNIC JSON APIs.`);
 
     let db = [];
     if (fs.existsSync(MASS_DB_PATH)) {
@@ -233,7 +233,7 @@ async function harvestAllStateNgPortals() {
                     }
                 }
             }
-            console.log(`  🏛️ [${s.state}] LIVE NG-GePNIC | Official Calendar Active: ${s.calendarActive.toLocaleString()} | +${added} fresh tenders, ${corrUpdated} corrigenda updated`);
+            console.log(` [${s.state}] LIVE NG-GePNIC | Official Calendar Active: ${s.calendarActive.toLocaleString()} | +${added} fresh tenders, ${corrUpdated} corrigenda updated`);
         }
         stateReport.push({
             state: s.state,
@@ -250,7 +250,7 @@ async function harvestAllStateNgPortals() {
         const tmp = MASS_DB_PATH + '.tmp';
         fs.writeFileSync(tmp, JSON.stringify(db), 'utf8');
         fs.renameSync(tmp, MASS_DB_PATH);
-        console.log(`💾 Flushing ${totalFresh} fresh State NG-GePNIC tenders (+${totalCorrUpdated} corrigenda) to disk! Total mass DB: ${db.length}`);
+        console.log(`Flushing ${totalFresh} fresh State NG-GePNIC tenders (+${totalCorrUpdated} corrigenda) to disk! Total mass DB: ${db.length}`);
     } else {
         console.log('All State NG-GePNIC live feed tenders were already up to date.');
     }

@@ -720,10 +720,10 @@ async function fetchBpcl() {
 // =========================================================================
 async function runPsuStateDirectHarvester() {
     const startTs = Date.now();
-    console.log('================================================================');
-    console.log('🏛️ TradeOS Direct PSU & Non-GePNIC Public Tender Harvester');
-    console.log('🛡️ Strictly Non-Login, Non-CAPTCHA Public Feeds | Polite Pacing');
-    console.log('================================================================');
+    console.log('----------------------------------------------------------------');
+    console.log('TradeOS Direct PSU & Non-GePNIC Public Tender Harvester');
+    console.log('Strictly Non-Login, Non-CAPTCHA Public Feeds | Polite Pacing');
+    console.log('----------------------------------------------------------------');
 
     // 1. Build global normalized key set across ALL 6 active DB files (0 duplicates guarantee!)
     const globalKeys = new Set();
@@ -747,10 +747,10 @@ async function runPsuStateDirectHarvester() {
                 if (g) globalKeys.add(g);
             }
         } catch (err) {
-            console.error(`⚠️ Failed reading ${fileName}: ${err.message}`);
+            console.error(`Failed reading ${fileName}: ${err.message}`);
         }
     }
-    console.log(`🧠 Cross-DB Duplicate Guard initialized: ${globalKeys.size.toLocaleString()} existing unique keys protected.`);
+    console.log(`Cross-DB Duplicate Guard initialized: ${globalKeys.size.toLocaleString()} existing unique keys protected.`);
 
     const cursor = loadCursor();
 
@@ -801,7 +801,7 @@ async function runPsuStateDirectHarvester() {
                 totalFreshAdded++;
             }
 
-            console.log(`  ✅ [${res.portal}] ${res.status} | Active parsed: ${res.active_parsed} | +${fresh} fresh added | ${dup} duplicates skipped`);
+            console.log(` [${res.portal}] ${res.status} | Active parsed: ${res.active_parsed} | +${fresh} fresh added | ${dup} duplicates skipped`);
             portalReports.push({
                 portal: res.portal,
                 status: res.status,
@@ -813,7 +813,7 @@ async function runPsuStateDirectHarvester() {
                 ...(res.units_ok !== undefined ? { units_ok: res.units_ok } : {})
             });
         } catch (err) {
-            console.error(`  ⚠️ Portal error: ${err.message}`);
+            console.error(` Portal error: ${err.message}`);
             portalReports.push({ portal: 'Unknown', status: 'ERROR', error: err.message, active_parsed: 0, fresh_added: 0, duplicates_skipped: 0 });
         }
     }
@@ -825,7 +825,7 @@ async function runPsuStateDirectHarvester() {
         const tmpPath = PSU_DB_PATH + '.tmp';
         fs.writeFileSync(tmpPath, JSON.stringify(psuDb), 'utf8');
         fs.renameSync(tmpPath, PSU_DB_PATH);
-        console.log(`💾 Saved +${totalFreshAdded} fresh PSU/Direct tenders! Dedicated PSU DB now has ${psuDb.length.toLocaleString()} records.`);
+        console.log(`Saved +${totalFreshAdded} fresh PSU/Direct tenders! Dedicated PSU DB now has ${psuDb.length.toLocaleString()} records.`);
     } else {
         console.log(`ℹ️ Cycle complete: 0 new tenders (${totalDupSkipped} already in DB).`);
     }
@@ -848,7 +848,7 @@ async function runPsuStateDirectHarvester() {
         fs.renameSync(tmpReport, REPORT_PATH);
     } catch {}
 
-    console.log(`🏁 Finished in ${elapsedSec}s | Fresh: +${totalFreshAdded} | Duplicates blocked: ${totalDupSkipped}`);
+    console.log(`Finished in ${elapsedSec}s | Fresh: +${totalFreshAdded} | Duplicates blocked: ${totalDupSkipped}`);
 }
 
 if (require.main === module) {

@@ -78,14 +78,14 @@ async function runAwardedEnricher() {
     const MAX_SHIFT_MS = 140 * 1000;
     const BATCH_LIMIT = 12;
 
-    console.log('================================================================');
-    console.log('💎 TradeOS Awarded Value & Winner Enricher (Zero-Corruption Mode)');
-    console.log('================================================================');
+    console.log('----------------------------------------------------------------');
+    console.log('TradeOS Awarded Value & Winner Enricher (Zero-Corruption Mode)');
+    console.log('----------------------------------------------------------------');
 
     const state = loadJson(STATE_FILE, { cooldown_until: 0, total_enriched: 0, total_sealed: 0 });
     if (state.cooldown_until && Date.now() < state.cooldown_until) {
         const minsLeft = Math.ceil((state.cooldown_until - Date.now()) / 60000);
-        console.log(`🛡️ [Polite Cooldown Active] Enricher sleeping ${minsLeft}m more.`);
+        console.log(`[Polite Cooldown Active] Enricher sleeping ${minsLeft}m more.`);
         return;
     }
 
@@ -94,10 +94,10 @@ async function runAwardedEnricher() {
     const checkedSet = new Set(Array.isArray(checkedArr) ? checkedArr : []);
 
     const candidates = await findNewestIncompleteBids(checkedSet, overrides, BATCH_LIMIT);
-    console.log(`🔍 Found ${candidates.length} newest incomplete GeM bids to complete (Total already enriched: ${Object.keys(overrides).length.toLocaleString()}).`);
+    console.log(`Found ${candidates.length} newest incomplete GeM bids to complete (Total already enriched: ${Object.keys(overrides).length.toLocaleString()}).`);
 
     if (candidates.length === 0) {
-        console.log('✅ All recoverable incomplete awarded tenders are up to date!');
+        console.log('All recoverable incomplete awarded tenders are up to date!');
         return;
     }
 
@@ -108,7 +108,7 @@ async function runAwardedEnricher() {
     try {
         const ok = await crawler.initSession();
         if (!ok) {
-            console.error('❌ Could not initialize GeM session for enricher.');
+            console.error('Could not initialize GeM session for enricher.');
             return;
         }
 
@@ -153,19 +153,19 @@ async function runAwardedEnricher() {
                     };
                     enrichedNow++;
                     state.total_enriched = (state.total_enriched || 0) + 1;
-                    console.log(`  ✅ Completed ${cand.tender_id} -> ${deep.winnerName.slice(0, 28)} | ${deep.awardedValueFormatted}`);
+                    console.log(` Completed ${cand.tender_id} -> ${deep.winnerName.slice(0, 28)} | ${deep.awardedValueFormatted}`);
                 } else {
                     // Valid GeM HTML loaded, genuinely sealed on GeM (e.g., Defence / RA)
                     sealedNow++;
                     state.total_sealed = (state.total_sealed || 0) + 1;
-                    console.log(`  🔒 Confirmed sealed on GeM: ${cand.tender_id} (${deep.ministry || deep.department || 'Sealed'})`);
+                    console.log(` Confirmed sealed on GeM: ${cand.tender_id} (${deep.ministry || deep.department || 'Sealed'})`);
                 }
                 checkedSet.add(cand.tender_id);
                 await jitter(850, 1450);
             } catch (err) {
                 if (/403|429|503/.test(String(err.message || ''))) {
                     state.cooldown_until = Date.now() + 30 * 60 * 1000;
-                    console.warn(`🛡️ [Polite Cooldown] Enricher hit ${err.message}. Pausing 30m.`);
+                    console.warn(`[Polite Cooldown] Enricher hit ${err.message}. Pausing 30m.`);
                     break;
                 }
                 failedNow++;
@@ -184,7 +184,7 @@ async function runAwardedEnricher() {
     saveJsonAtomic(STATE_FILE, state);
 
     const elapsed = ((Date.now() - startTs) / 1000).toFixed(1);
-    console.log(`🏁 Enricher finished in ${elapsed}s | Completed: +${enrichedNow} | Confirmed Sealed: ${sealedNow} | Total Enriched: ${Object.keys(overrides).length.toLocaleString()}`);
+    console.log(`Enricher finished in ${elapsed}s | Completed: +${enrichedNow} | Confirmed Sealed: ${sealedNow} | Total Enriched: ${Object.keys(overrides).length.toLocaleString()}`);
 }
 
 if (require.main === module) {

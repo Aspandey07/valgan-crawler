@@ -449,7 +449,7 @@
         const kycBadge = document.getElementById('profHeaderKycBadge');
         if (p.verifiedBadge || p.kycStatus === 'verified') {
             kycBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
-            kycBadge.innerText = 'Verified Partner ✓';
+            kycBadge.innerText = 'Verified Partner ';
         } else if (p.kycStatus === 'pending_admin_approval') {
             kycBadge.className = 'px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30';
             kycBadge.innerText = 'Test Verified • Awaiting Admin';
@@ -495,7 +495,7 @@
                 : 'px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-600';
             el.innerText = label;
         };
-        setBadge('kycBadgeGstin', k.gstinStatus === 'format_verified' || !!p.gstin, (k.gstinStatus === 'format_verified' || p.gstin) ? 'Format Verified ✓' : 'Not Verified');
+        setBadge('kycBadgeGstin', k.gstinStatus === 'format_verified' || !!p.gstin, (k.gstinStatus === 'format_verified' || p.gstin) ? 'Format Verified ' : 'Not Verified');
         setBadge('kycBadgeAadhaar', k.aadhaarStatus === 'test_verified', k.aadhaarStatus === 'test_verified' ? `Test Verified (${k.aadhaarMasked})` : 'Not Verified');
         setBadge('kycBadgeBank', k.bankStatus === 'test_verified', k.bankStatus === 'test_verified' ? `Test Verified (${k.bankAccountMasked})` : 'Not Verified');
         if (k.aadhaarMasked) {
@@ -515,7 +515,7 @@
         const u = user || (window.TradeOSAuth && window.TradeOSAuth.getCurrentUser && window.TradeOSAuth.getCurrentUser()) || {};
         document.getElementById('accUserId').innerText = u.id || p.userId || '-';
         document.getElementById('accPlanName').innerText = `${(u.plan || 'free').toUpperCase()} PLAN`;
-        document.getElementById('accDirStatus').innerText = (p.verifiedBadge ? 'Verified Public Listing ✓' : 'Active Public Listing (Pending Admin Badge)');
+        document.getElementById('accDirStatus').innerText = (p.verifiedBadge ? 'Verified Public Listing ' : 'Active Public Listing (Pending Admin Badge)');
         const cancelBtn = document.getElementById('btnCancelSub');
         if (cancelBtn) {
             if (u.plan === 'pro' || u.plan === 'enterprise') cancelBtn.classList.remove('hidden');
