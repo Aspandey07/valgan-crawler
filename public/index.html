@@ -306,8 +306,8 @@
                     <span>National e-Procurement Registry</span>
                 </span>
                 <span class="text-slate-700 hidden md:inline">•</span>
-                <span id="topBarLiveCount" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 font-mono text-[10px] font-bold">1,46,290 Active</span>
-                <span id="topBarAwardedCount" class="hidden lg:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-300 font-mono text-[10px] font-bold">2,33,012 Awarded</span>
+                <span id="topBarLiveCount" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-300 font-mono text-[10px] font-bold">54,500+ Active</span>
+                <span id="topBarAwardedCount" class="hidden lg:inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/25 text-amber-300 font-mono text-[10px] font-bold">4,39,000+ Awarded</span>
             </div>
             <div class="flex items-center gap-3 sm:gap-4 text-[11px] shrink-0">
                 <button type="button" onclick="TradeOSProfile && TradeOSProfile.openDirectoryModal('all')" class="hidden sm:inline-flex items-center gap-1.5 text-emerald-300 hover:text-emerald-200 font-bold transition">
@@ -357,18 +357,18 @@
                 <button type="button" onclick="switchMasterMode('live')" id="navLinkLive" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <span>Live Tenders</span>
-                    <span id="navLiveBadge" class="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-emerald-200/90">36k</span>
+                    <span id="navLiveBadge" class="bg-emerald-50 text-emerald-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-emerald-200/90">54.5k</span>
                 </button>
 
                 <button type="button" onclick="switchMasterMode('closed')" id="navLinkClosed" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <i class="fa-solid fa-box-archive text-rose-500 text-[10px]"></i>
                     <span>Closed</span>
-                    <span id="navClosedBadge" class="bg-rose-50 text-rose-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-rose-200/90">1.37L</span>
+                    <span id="navClosedBadge" class="bg-rose-50 text-rose-700 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-rose-200/90">1.84L</span>
                 </button>
 
                 <button type="button" onclick="switchMasterMode('awarded')" id="navLinkTenders" class="px-3 py-1.5 rounded-xl text-slate-600 hover:text-slate-950 hover:bg-white/70 transition flex items-center gap-1.5 whitespace-nowrap">
                     <span>Awarded</span>
-                    <span id="navAwardedBadge" class="bg-amber-50 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-amber-200/90">2.33L</span>
+                    <span id="navAwardedBadge" class="bg-amber-50 text-amber-800 text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold border border-amber-200/90">4.39L</span>
                 </button>
 
                 <button type="button" onclick="openAiStudio()" id="navLinkAiStudio" class="px-3 py-1.5 rounded-xl text-slate-700 hover:text-slate-950 hover:bg-white/80 font-bold transition flex items-center gap-1.5 whitespace-nowrap">
@@ -637,15 +637,15 @@
                         <div class="min-w-0">
                             <div class="flex items-center space-x-2">
                                 <h1 class="text-base sm:text-2xl font-black tracking-tight truncate">
-                                    <span class="sm:hidden">Tenders Hub</span>
-                                    <span class="hidden sm:inline">TradeOS Government Tenders Intelligence</span>
+                                    <span class="sm:hidden">Tenders Desk</span>
+                                    <span class="hidden sm:inline">TradeOS Tenders Desk</span>
                                 </h1>
                                 <span class="bg-emerald-500/20 text-emerald-300 text-[10px] sm:text-xs px-2 sm:px-2.5 py-0.5 rounded-full font-bold border border-emerald-500/30 flex items-center gap-1 shrink-0">
                                     <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-400 pulse-dot"></span>
                                     <span>Live</span>
                                 </span>
                             </div>
-                            <p class="hidden sm:block text-slate-300 text-xs mt-0.5 font-medium">Unified Intelligence Platform: Real-Time Live Tenders &amp; Awarded Contracts Repository</p>
+                            <p class="hidden sm:block text-slate-300 text-xs mt-0.5 font-medium">Pan-India active opportunities, closed archives &amp; L1 award intelligence</p>
                         </div>
                     </div>
                     <!-- Mobile Quick Actions (Export & Home) -->
@@ -681,21 +681,21 @@
                             <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                             <span class="tracking-wide uppercase">Live<span class="hidden sm:inline"> Tenders</span></span>
                         </span>
-                        <span id="modeCountLive" class="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[9px] sm:text-[11px] font-mono font-bold bg-emerald-500/30 text-emerald-300">50k+</span>
+                        <span id="modeCountLive" class="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[9px] sm:text-[11px] font-mono font-bold bg-emerald-500/30 text-emerald-300">54.5k</span>
                     </button>
                     <button onclick="switchMasterMode('closed')" id="modeBtn-closed" class="py-1.5 sm:py-2 px-1.5 sm:px-4 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 flex flex-col sm:flex-row items-center justify-center sm:space-x-2 gap-0.5 sm:gap-0 text-slate-300 hover:text-white hover:bg-white/10">
                         <span class="flex items-center gap-1">
                             <i class="fa-solid fa-box-archive text-rose-400 text-[10px] sm:text-xs"></i>
-                            <span class="tracking-wide uppercase">Closed<span class="hidden sm:inline"> Tenders</span></span>
+                            <span class="tracking-wide uppercase">Closed<span class="hidden sm:inline"> Archive</span></span>
                         </span>
-                        <span id="modeCountClosed" class="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[9px] sm:text-[11px] font-mono font-bold bg-rose-500/30 text-rose-300">1.6L</span>
+                        <span id="modeCountClosed" class="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[9px] sm:text-[11px] font-mono font-bold bg-rose-500/30 text-rose-300">1.84L</span>
                     </button>
                     <button onclick="switchMasterMode('awarded')" id="modeBtn-awarded" class="py-1.5 sm:py-2 px-1.5 sm:px-4 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 flex flex-col sm:flex-row items-center justify-center sm:space-x-2 gap-0.5 sm:gap-0">
                         <span class="flex items-center gap-1">
                             <i class="fa-solid fa-trophy text-amber-400 text-[10px] sm:text-xs"></i>
                             <span class="tracking-wide uppercase">Awarded<span class="hidden sm:inline"> Hub</span></span>
                         </span>
-                        <span id="modeCountAwarded" class="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[9px] sm:text-[11px] font-mono font-bold bg-amber-500/30 text-amber-300">4.3L</span>
+                        <span id="modeCountAwarded" class="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full text-[9px] sm:text-[11px] font-mono font-bold bg-amber-500/30 text-amber-300">4.39L</span>
                     </button>
                     <button onclick="switchMasterMode('marketplace')" id="modeBtn-marketplace" class="py-1.5 sm:py-2 px-1.5 sm:px-4 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-black transition-all duration-200 flex flex-col sm:flex-row items-center justify-center sm:space-x-2 gap-0.5 sm:gap-0 text-slate-300 hover:text-white hover:bg-white/10">
                         <span class="flex items-center gap-1">
@@ -1151,25 +1151,21 @@
                     <div class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                         <span class="px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-black uppercase tracking-wider bg-slate-900/85 text-amber-300 border border-amber-400/40 flex items-center gap-1.5 shadow-md backdrop-blur-md">
                             <i class="fa-solid fa-landmark text-amber-400"></i>
-                            <span class="sm:hidden">National Tenders Hub</span>
-                            <span class="hidden sm:inline">National e-Procurement &amp; Public Tenders Portal</span>
+                            <span>Pan-India Tender Intelligence</span>
                         </span>
                         <span class="hidden sm:inline-flex px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-950/80 text-emerald-300 border border-emerald-400/40 items-center gap-1.5 shadow-md backdrop-blur-md">
-                            <i class="fa-solid fa-shield-halved text-emerald-400"></i> Authorized Govt Procurement Verified
-                        </span>
-                        <span class="hidden sm:inline-flex px-3 py-1 rounded-full text-[11px] font-bold bg-cyan-950/80 text-cyan-300 border border-cyan-400/40 items-center gap-1.5 shadow-md backdrop-blur-md">
-                            <i class="fa-solid fa-file-shield text-cyan-400"></i> Official BOQ &amp; Bid Intelligence
+                            <i class="fa-solid fa-shield-halved text-emerald-400"></i> 28 States &amp; Central Ministries
                         </span>
                     </div>
 
                     <h1 class="text-xl sm:text-5xl font-black tracking-tight text-white leading-tight drop-shadow-md">
-                        <span class="sm:hidden">India's Govt Tenders &amp; B2B Hub</span>
-                        <span class="hidden sm:inline">India's Integrated Government Tenders &amp; B2B Procurement Portal</span>
+                        <span class="sm:hidden">Win More Govt Contracts</span>
+                        <span class="hidden sm:inline">Win More Government Contracts Across India</span>
                     </h1>
 
                     <!-- Subtitle (Compact on desktop; hidden on small mobile to avoid text clutter) -->
                     <p class="hidden sm:block text-xs sm:text-base text-slate-300 max-w-2xl mx-auto leading-relaxed">
-                        Search <strong id="heroLiveSubtitleCount">50,652+ Live Tenders</strong>, inspect <strong id="heroAwardedSubtitleCount">4,32,577+ Awarded Rates</strong>, extract BOQs with AI, and source verified B2B suppliers.
+                        Discover <strong id="heroLiveSubtitleCount">54,500+ Live Opportunities</strong>, benchmark <strong id="heroAwardedSubtitleCount">4,39,000+ L1 Award Rates</strong>, analyze BOQs with AI, and source verified B2B vendors.
                     </p>
 
                     <!-- Multi-Tab Command Search Bar -->
@@ -1265,25 +1261,25 @@
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 pt-4 sm:pt-6 border-t border-white/10 text-left">
                         <div class="bg-white/10 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-white/10 backdrop-blur-sm cursor-pointer hover:bg-white/15 transition flex items-center justify-between gap-2" onclick="switchMasterMode('live')">
                             <div class="min-w-0">
-                                <p class="text-[9px] sm:text-[10px] font-bold text-emerald-400 uppercase tracking-wider truncate">Live Tenders</p>
-                                <h4 id="heroLiveCount" class="text-lg sm:text-2xl font-black text-white mt-0.5 truncate">50,652+</h4>
-                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">Live Sync Active</p>
+                                <p class="text-[9px] sm:text-[10px] font-bold text-emerald-400 uppercase tracking-wider truncate">Active Bids</p>
+                                <h4 id="heroLiveCount" class="text-lg sm:text-2xl font-black text-white mt-0.5 truncate">54,500+</h4>
+                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">Open Nationwide</p>
                             </div>
                             <i class="fa-solid fa-bolt text-emerald-400/80 text-base sm:text-lg shrink-0"></i>
                         </div>
                         <div class="bg-white/10 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-white/10 backdrop-blur-sm cursor-pointer hover:bg-white/15 transition flex items-center justify-between gap-2" onclick="switchMasterMode('awarded')">
                             <div class="min-w-0">
                                 <p class="text-[9px] sm:text-[10px] font-bold text-amber-400 uppercase tracking-wider truncate">Awarded L1</p>
-                                <h4 id="heroAwardedCount" class="text-lg sm:text-2xl font-black text-amber-300 mt-0.5 truncate">4,32,577</h4>
-                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">Competitor L1 Rates</p>
+                                <h4 id="heroAwardedCount" class="text-lg sm:text-2xl font-black text-amber-300 mt-0.5 truncate">4,39,000+</h4>
+                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">Finalized Rates</p>
                             </div>
                             <i class="fa-solid fa-trophy text-amber-400/80 text-base sm:text-lg shrink-0"></i>
                         </div>
                         <div class="bg-white/10 p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border border-white/10 backdrop-blur-sm flex items-center justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="text-[9px] sm:text-[10px] font-bold text-cyan-400 uppercase tracking-wider truncate">Pipeline</p>
-                                <h4 class="text-lg sm:text-2xl font-black text-cyan-300 mt-0.5 truncate">₹ 1.48L Cr</h4>
-                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">Central &amp; State</p>
+                                <p class="text-[9px] sm:text-[10px] font-bold text-cyan-400 uppercase tracking-wider truncate">Award Volume</p>
+                                <h4 id="heroPipelineValue" class="text-lg sm:text-2xl font-black text-cyan-300 mt-0.5 truncate">₹ 1.50L Cr</h4>
+                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">Disclosed Value</p>
                             </div>
                             <i class="fa-solid fa-indian-rupee-sign text-cyan-400/80 text-base sm:text-lg shrink-0"></i>
                         </div>
@@ -1291,7 +1287,7 @@
                             <div class="min-w-0">
                                 <p class="text-[9px] sm:text-[10px] font-bold text-indigo-400 uppercase tracking-wider truncate">Authorities</p>
                                 <h4 class="text-lg sm:text-2xl font-black text-white mt-0.5 truncate">222+</h4>
-                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">28 States &amp; UTs</p>
+                                <p class="hidden sm:block text-[10px] text-slate-300 font-medium mt-0.5">28 States &amp; 8 UTs</p>
                             </div>
                             <i class="fa-solid fa-building-columns text-indigo-400/80 text-base sm:text-lg shrink-0"></i>
                         </div>
@@ -1328,13 +1324,13 @@
                         <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base sm:text-xl shadow-sm group-hover:scale-105 transition">
                             <i class="fa-solid fa-database"></i>
                         </div>
-                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">Live Tenders</h3>
+                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">Smart Discovery</h3>
                         <p class="hidden sm:block text-xs text-slate-600 leading-relaxed">
-                            Centralized database indexing 50k+ active public tenders and <span id="aboutAwardedCount">4.32 Lakh</span> awarded contracts across 28 States and Central Ministries.
+                            Filter open notices by state, ministry, or value across <span id="aboutAwardedCount">4.39 Lakh+</span> historical records and live feeds.
                         </p>
                         <div class="text-[10px] sm:text-[11px] font-bold text-emerald-700 flex items-center gap-1">
                             <i class="fa-solid fa-check text-[9px]"></i>
-                            <span>Pan-India Live</span>
+                            <span>State &amp; Central</span>
                         </div>
                     </div>
 
@@ -1343,13 +1339,13 @@
                         <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center text-base sm:text-xl shadow-sm group-hover:scale-105 transition">
                             <i class="fa-solid fa-chart-line"></i>
                         </div>
-                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">L1 Bid Rates</h3>
+                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">Rate Benchmarks</h3>
                         <p class="hidden sm:block text-xs text-slate-600 leading-relaxed">
-                            Comprehensive L1 winning rates, competitor bid spreads, and historical price intelligence that empowers contractors to quote competitively and win.
+                            Study winning L1 prices, competitor spreads, and past contractor history before locking your quote.
                         </p>
                         <div class="text-[10px] sm:text-[11px] font-bold text-amber-800 flex items-center gap-1">
                             <i class="fa-solid fa-check text-[9px]"></i>
-                            <span>AI Bid Target</span>
+                            <span>AI Price Guide</span>
                         </div>
                     </div>
 
@@ -1358,13 +1354,13 @@
                         <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-cyan-600 text-white flex items-center justify-center text-base sm:text-xl shadow-sm group-hover:scale-105 transition">
                             <i class="fa-solid fa-truck-monster"></i>
                         </div>
-                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">B2B &amp; Fleet</h3>
+                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">Fleet &amp; Vendors</h3>
                         <p class="hidden sm:block text-xs text-slate-600 leading-relaxed">
-                            B2B commercial network for renting heavy machinery, excavators, piling rigs, transit mixers, and connecting with verified civil subcontractors.
+                            Mobilize cranes, excavators, transit mixers, and verified civil subcontractors on demand.
                         </p>
                         <div class="text-[10px] sm:text-[11px] font-bold text-cyan-700 flex items-center gap-1">
                             <i class="fa-solid fa-check text-[9px]"></i>
-                            <span>Verified Vendors</span>
+                            <span>Direct RFQs</span>
                         </div>
                     </div>
 
@@ -1373,13 +1369,13 @@
                         <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-indigo-600 text-white flex items-center justify-center text-base sm:text-xl shadow-sm group-hover:scale-105 transition">
                             <i class="fa-solid fa-wand-magic-sparkles"></i>
                         </div>
-                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">AI BOQ Studio</h3>
+                        <h3 class="font-black text-xs sm:text-sm text-slate-900 leading-snug">AI BOQ Estimator</h3>
                         <p class="hidden sm:block text-xs text-slate-600 leading-relaxed">
-                            Instant access to official Bill of Quantities (BOQ), NIT notices, EMD waiver detection, and AI technical criteria analysis.
+                            Extract scanned BOQ schedules, detect MSME exemptions, and estimate execution costs in seconds.
                         </p>
                         <div class="text-[10px] sm:text-[11px] font-bold text-indigo-700 flex items-center gap-1">
                             <i class="fa-solid fa-check text-[9px]"></i>
-                            <span>OCR + DSR AI</span>
+                            <span>OCR + DSR Rates</span>
                         </div>
                     </div>
                 </div>
@@ -1425,12 +1421,12 @@
                 </p>
             </div>
             <div class="flex items-center gap-2">
-                <span class="text-xs text-slate-400 font-semibold hidden sm:inline">Active Procurement Value:</span>
-                <span class="px-3 py-1.5 rounded-xl bg-slate-900 text-emerald-400 font-mono font-bold text-xs shadow-sm">₹ 1,28,717 Cr</span>
+                <span class="text-xs text-slate-400 font-semibold hidden sm:inline">Disclosed Award Value:</span>
+                <span id="sectorActivePipelineVal" class="px-3 py-1.5 rounded-xl bg-slate-900 text-emerald-400 font-mono font-bold text-xs shadow-sm">₹ 1,50,812 Cr</span>
             </div>
         </div>
 
-        <!-- 12 Sector Cards Grid -->
+        <!-- 12 Sector Cards Grid (Clean Domain Tags, Zero Repetitive CTA Clutter) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             <!-- 1. Civil Works & Highways -->
             <div onclick="filterBySector('civil', 'Civil Works & Highways')" class="sector-card cursor-pointer bg-gradient-to-br from-white to-slate-50/80 p-4 rounded-2xl border border-slate-200 hover:border-emerald-500 hover:shadow-lg transition group">
@@ -1438,16 +1434,13 @@
                     <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 border border-amber-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-trowel-bricks"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-200">38,400+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Infra &amp; EPC</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Civil, Highways &amp; Bridges</h3>
-                <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Roads, Expressway flyovers, PWD buildings, CPWD, smart city infrastructure.</p>
+                <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Roads, expressway flyovers, PWD buildings, smart city infrastructure.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">CPWD / NHAI / PWD</span>
+                    <span class="text-slate-500 font-mono text-[10px]">CPWD / NHAI / PWD</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1457,16 +1450,13 @@
                     <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-train-subway"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-100 text-blue-800 border border-blue-200">14,200+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-200">Rail &amp; Metro</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Railways &amp; Metro Systems</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Track doubling, OHE electrification, signaling, rolling stock spares &amp; stations.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">IR / DMRC / RVNL</span>
+                    <span class="text-slate-500 font-mono text-[10px]">IR / DMRC / RVNL</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1476,16 +1466,13 @@
                     <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-solar-panel"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">9,850+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Clean Energy</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Solar &amp; Green Energy</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Grid connected PV plants, rooftop solar, battery BESS, wind EPC &amp; substation BOP.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">SECI / NTPC / NHPC</span>
+                    <span class="text-slate-500 font-mono text-[10px]">SECI / NTPC / NHPC</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1495,16 +1482,13 @@
                     <div class="w-11 h-11 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-jet-fighter"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-100 text-rose-800 border border-rose-200">11,200+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Strategic</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Defence &amp; Aerospace</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Military engineering MES, ordnance supplies, DRDO labs, border roads &amp; cantonments.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">MoD / MES / DRDO</span>
+                    <span class="text-slate-500 font-mono text-[10px]">MoD / MES / DRDO</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1514,16 +1498,13 @@
                     <div class="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-700 border border-cyan-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-hospital"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-100 text-cyan-800 border border-cyan-200">12,600+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 text-cyan-800 border border-cyan-200">Medical</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Healthcare &amp; Medical Gear</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">AIIMS hospital civil, CT/MRI radiology, oxygen plants, surgical consumables, pharma.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">AIIMS / MoHFW / ESIC</span>
+                    <span class="text-slate-500 font-mono text-[10px]">AIIMS / MoHFW / ESIC</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1533,16 +1514,13 @@
                     <div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-700 border border-purple-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-network-wired"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-100 text-purple-800 border border-purple-200">16,300+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">Digital &amp; IT</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">IT, Software &amp; Telecom</h3>
-                <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">CCTV surveillance, BharatNet OFC fiber, Government IT software systems, data centers, hardware.</p>
+                <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">CCTV surveillance, BharatNet OFC fiber, enterprise software, data centers &amp; hardware.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">MeitY / Telecom / Govt IT</span>
+                    <span class="text-slate-500 font-mono text-[10px]">MeitY / Telecom / BSNL</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1552,16 +1530,13 @@
                     <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-faucet-drip"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-sky-100 text-sky-800 border border-sky-200">10,400+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-200">Water &amp; Civic</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Water Supply &amp; Jal Jeevan</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Har Ghar Nal water networks, DI/HDPE pipelines, sewage treatment STP/WTP, dams.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">JJM / Jal Shakti / PHED</span>
+                    <span class="text-slate-500 font-mono text-[10px]">JJM / Jal Shakti / PHED</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1571,16 +1546,13 @@
                     <div class="w-11 h-11 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-gas-pump"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-orange-100 text-orange-800 border border-orange-200">7,100+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-200">Oil &amp; Gas</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Petroleum, Oil &amp; Gas</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Cross-country gas pipelines, refinery revamp, storage terminals, ONGC offshore rigs.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">IOCL / BPCL / ONGC / GAIL</span>
+                    <span class="text-slate-500 font-mono text-[10px]">IOCL / BPCL / ONGC / GAIL</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1590,16 +1562,13 @@
                     <div class="w-11 h-11 rounded-xl bg-stone-100 text-stone-700 border border-stone-300 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-mountain"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-stone-200 text-stone-800 border border-stone-300">6,500+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-200 text-stone-800 border border-stone-300">Mining &amp; Metals</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Mining, Coal &amp; Steel</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Overburden removal, HEMM heavy machinery, coal washeries, SAIL blast furnace works.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">Coal India / SAIL / NMDC</span>
+                    <span class="text-slate-500 font-mono text-[10px]">Coal India / SAIL / NMDC</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1609,16 +1578,13 @@
                     <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-700 border border-teal-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-ship"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-teal-100 text-teal-800 border border-teal-200">4,800+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Maritime &amp; Air</span>
                 </div>
                 <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Ports, Shipping &amp; Aviation</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Deepwater cargo terminals, capital dredging, AAI runway resurfacing, airport civil.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">JNPA / AAI / Sagarmala</span>
+                    <span class="text-slate-500 font-mono text-[10px]">JNPA / AAI / Sagarmala</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1628,16 +1594,13 @@
                     <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-graduation-cap"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">8,900+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Institutions</span>
                 </div>
-                <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Education &amp; Institutions</h3>
+                <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Education &amp; Campuses</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">IIT/IIM campus civil, smart digital classrooms, university labs, hostel mess catering.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">IITs / NITs / KVS / UGC</span>
+                    <span class="text-slate-500 font-mono text-[10px]">IITs / NITs / KVS / UGC</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
 
@@ -1647,16 +1610,13 @@
                     <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 border border-slate-300 flex items-center justify-center text-lg shadow-sm group-hover:scale-110 transition">
                         <i class="fa-solid fa-shield-halved"></i>
                     </div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-200 text-slate-800 border border-slate-300">11,700+ Tenders</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800 border border-slate-300">Services</span>
                 </div>
-                <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Facility, Security &amp; Services</h3>
+                <h3 class="font-black text-sm text-slate-900 mt-3 group-hover:text-emerald-700 transition">Facility, Security &amp; Manpower</h3>
                 <p class="text-[11px] text-slate-500 mt-1 line-clamp-2">Armed security personnel, mechanized deep housekeeping, horticulture, facility management.</p>
                 <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span class="font-bold text-emerald-700 flex items-center gap-1 group-hover:translate-x-1 transition">
-                        <span>Browse Tenders</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </span>
-                    <span class="text-slate-400 font-mono text-[10px]">PSU / Secretariat / DGR</span>
+                    <span class="text-slate-500 font-mono text-[10px]">PSU / Secretariat / DGR</span>
+                    <i class="fa-solid fa-arrow-right text-emerald-600 text-xs group-hover:translate-x-1 transition"></i>
                 </div>
             </div>
         </div>
@@ -1723,13 +1683,13 @@
                                         <i class="fa-solid fa-file-contract"></i>
                                     </div>
                                     <div>
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Live Tenders Engine</span>
-                                        <h3 class="text-lg font-black text-slate-900 tracking-tight leading-snug">Active Public Tenders &amp; BOQ</h3>
-                                        <p class="text-xs text-slate-500 mt-0.5">Central Ministries, PSUs &amp; 28 Authorized State Portals</p>
+                                        <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Open Opportunities</span>
+                                        <h3 class="text-lg font-black text-slate-900 tracking-tight leading-snug">Active Bids &amp; Specifications</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Central Ministries, PSUs &amp; 28 States</p>
                                     </div>
                                 </div>
                                 <span id="heroLiveBadge" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-black bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
-                                    1.40L LIVE
+                                    54.5k LIVE
                                 </span>
                             </div>
 
@@ -1738,7 +1698,7 @@
                                 <div class="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-[10px]">
                                     <div class="flex items-center gap-2 font-bold text-slate-300">
                                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                                        <span>Live Notice Desk • Verified DB Records</span>
+                                        <span>Latest Verified Notices</span>
                                     </div>
                                     <button type="button" onclick="switchMasterMode('live')" class="font-mono text-emerald-400 hover:text-emerald-300 font-semibold">Open All →</button>
                                 </div>
@@ -1754,41 +1714,41 @@
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-layer-group text-emerald-600 text-[11px]"></i>
-                                        <span>28-State Coverage</span>
+                                        <span>Pan-India Reach</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Central Ministries, CPWD, Railways, NHAI, MES &amp; State PWDs.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">CPWD, Railways, NHAI, MES, State PWDs &amp; PSUs.</p>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
-                                        <i class="fa-solid fa-file-excel text-teal-600 text-[11px]"></i>
-                                        <span>Direct BOQ Excel &amp; NIT</span>
+                                        <i class="fa-solid fa-file-pdf text-teal-600 text-[11px]"></i>
+                                        <span>Direct Bid PDFs &amp; BOQ</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">1-click downloads for Bill of Quantities sheets &amp; technical specs.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">Instant access to official notices, EMD &amp; ePBG terms.</p>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-shield-halved text-amber-600 text-[11px]"></i>
-                                        <span>EMD Waiver Detection</span>
+                                        <span>MSME &amp; Startup Waivers</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Instant visibility on MSME/Startup exemptions &amp; BG terms.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">Clear visibility on turnover &amp; experience exemptions.</p>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-bell text-indigo-600 text-[11px]"></i>
-                                        <span>Corrigendum Tracking</span>
+                                        <span>Corrigendum Alerts</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Timely updates for date extensions and revised tender scope.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">Stay ahead of deadline extensions and amendments.</p>
                                 </div>
                             </div>
 
                             <!-- Stats Strip & CTA Button -->
                             <div class="space-y-3 pt-3 border-t border-slate-100">
                                 <div class="flex items-center justify-between text-xs text-slate-600">
-                                    <span>Active Pipeline: <strong class="text-slate-900 font-mono">₹ 1,28,717 Cr</strong></span>
-                                    <span>Procuring Bodies: <strong class="text-slate-900 font-mono">222</strong></span>
+                                    <span>Disclosed Volume: <strong id="dualLivePipelineVal" class="text-slate-900 font-mono">₹ 1,50,812 Cr</strong></span>
+                                    <span>Authorities: <strong class="text-slate-900 font-mono">222+</strong></span>
                                 </div>
                                 <button onclick="switchMasterMode('live')" class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-sm hover:shadow-md btn-shimmer">
-                                    <span id="viewAllLiveTendersBtn">View All 1,40,543 Live Tenders</span>
+                                    <span id="viewAllLiveTendersBtn">Explore All Active Tenders</span>
                                     <i class="fa-solid fa-arrow-right text-xs"></i>
                                 </button>
                             </div>
@@ -1807,27 +1767,27 @@
                                         <i class="fa-solid fa-trophy"></i>
                                     </div>
                                     <div>
-                                        <span class="text-[10px] font-black uppercase tracking-wider text-amber-700">Awarded Rates Intelligence</span>
-                                        <h3 class="text-lg font-black text-slate-900 tracking-tight leading-snug">Winning Bid Rates &amp; L1 Discovery</h3>
-                                        <p class="text-xs text-slate-500 mt-0.5">Inspect finalized L1 prices, bidder spreads &amp; winner history</p>
+                                        <span class="text-[10px] font-black uppercase tracking-wider text-amber-700">Price Intelligence</span>
+                                        <h3 class="text-lg font-black text-slate-900 tracking-tight leading-snug">Finalized L1 Rates &amp; Winners</h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">Benchmark winning margins &amp; competitor history</p>
                                     </div>
                                 </div>
                                 <span id="featureAwardedBadge" class="px-2.5 py-1 rounded-lg text-[10px] font-mono font-black bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
-                                    206k CONTRACTS
+                                    4.39L CONTRACTS
                                 </span>
                             </div>
 
-                            <!-- Verified L1 / L2 / L3 Bid Comparison Preview (100% Real GeM Award Record) -->
+                            <!-- Verified L1 / L2 / L3 Bid Comparison Preview -->
                             <div id="awardedPreviewRealCard" class="rounded-xl border border-slate-200/90 bg-slate-950 text-white overflow-hidden shadow-md min-h-[188px]">
                                 <div class="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-[10px]">
                                     <div class="flex items-center gap-2 font-bold text-slate-300">
                                         <i class="fa-solid fa-chart-simple text-amber-400"></i>
-                                        <span>Verified L1 / L2 / L3 Bid Comparison</span>
+                                        <span>Sample Award Comparison</span>
                                     </div>
                                     <span class="font-mono text-amber-300">Loading...</span>
                                 </div>
                                 <div class="p-6 text-center text-slate-400 text-[11px]">
-                                    <i class="fa-solid fa-circle-notch fa-spin text-amber-400 mr-1.5"></i>Loading verified Govt L1/L2/L3 award record...
+                                    <i class="fa-solid fa-circle-notch fa-spin text-amber-400 mr-1.5"></i>Loading verified contract award record...
                                 </div>
                             </div>
 
@@ -1836,41 +1796,41 @@
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-medal text-amber-600 text-[11px]"></i>
-                                        <span>L1 Winning Price Discovery</span>
+                                        <span>L1 Rate History</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Actual finalized contract values to calculate precision bid margins.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">Actual awarded values to calibrate sharp bid margins.</p>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-chart-simple text-emerald-600 text-[11px]"></i>
-                                        <span>L2 &amp; L3 Competitor Spreads</span>
+                                        <span>L2 / L3 Spread Analysis</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Compare 2nd &amp; 3rd lowest quotes to gauge pricing elasticity.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">See how closely competing firms priced similar work.</p>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-address-book text-blue-600 text-[11px]"></i>
-                                        <span>Winner Contractor Directory</span>
+                                        <span>Contractor Profiles</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Prime winning contractor records for subcontracting &amp; tie-ups.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">Track prime winners for JV &amp; subcontracting tie-ups.</p>
                                 </div>
                                 <div class="p-3 rounded-xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                                     <div class="font-bold text-slate-900 flex items-center gap-2 text-xs">
                                         <i class="fa-solid fa-clipboard-check text-rose-600 text-[11px]"></i>
-                                        <span>Technical Rejection Notes</span>
+                                        <span>Qualification Insights</span>
                                     </div>
-                                    <p class="text-[11px] text-slate-600 leading-relaxed">Insights into why non-L1 bids were disqualified by authorities.</p>
+                                    <p class="text-[11px] text-slate-600 leading-relaxed">Avoid common compliance gaps in technical evaluation.</p>
                                 </div>
                             </div>
 
                             <!-- Stats Strip & CTA Button -->
                             <div class="space-y-3 pt-3 border-t border-slate-100">
                                 <div class="flex items-center justify-between text-xs text-slate-600">
-                                    <span>Awarded Archive: <strong id="featureAwardedArchiveCount" class="text-slate-900 font-mono">2,05,895 Records</strong></span>
-                                    <span>Benchmarking: <strong class="text-slate-900">Item-Wise Rates</strong></span>
+                                    <span>Awarded Archive: <strong id="featureAwardedArchiveCount" class="text-slate-900 font-mono">4,39,000+ Records</strong></span>
+                                    <span>Benchmarking: <strong class="text-slate-900">AI-Assisted</strong></span>
                                 </div>
                                 <button onclick="switchMasterMode('awarded')" class="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-amber-300 font-black rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-sm hover:shadow-md border border-slate-800">
-                                    <span id="viewAllAwardedBtn">Browse 2,05,895 Awarded Contracts</span>
+                                    <span id="viewAllAwardedBtn">Explore Awarded Contracts</span>
                                     <i class="fa-solid fa-arrow-right text-xs"></i>
                                 </button>
                             </div>
@@ -3342,33 +3302,36 @@
             const totalActiveStr = document.getElementById('statTotalActive')?.innerText || cachedGlobalActiveCount;
             const totalCroresStr = document.getElementById('statTotalCrores')?.innerText || cachedGlobalCrores;
             if (masterMode === 'live') {
-                document.getElementById('card1Label').innerText = 'Current Live View';
-                document.getElementById('card1Sub').innerHTML = 'Total National Pool: <span class="font-bold text-slate-700" id="statTotalActive">' + totalActiveStr + '</span>';
-                document.getElementById('card2Label').innerText = 'Procurement Pipeline';
-                document.getElementById('card2Sub').innerHTML = 'Full Specifications: <span class="font-bold text-emerald-700">100% Enforced</span>';
-                document.getElementById('card3Label').innerText = 'Verification Quality Gate';
-                document.getElementById('statTopWinner').innerText = 'Deep Specs Active';
-                document.getElementById('statTopWinnerWins').innerText = 'EMD, Fee, Desc, Dates, Authority';
-                document.getElementById('card4Label').innerText = 'National Database Engine';
-                document.getElementById('card4Sub').innerText = 'Pan-India Central & State Portals Operational';
+                document.getElementById('card1Label').innerText = 'Active Tenders';
+                document.getElementById('card1Sub').innerHTML = 'Status: <span class="font-bold text-emerald-700">Open for Bidding</span><span class="hidden" id="statTotalActive">' + totalActiveStr + '</span>';
+                document.getElementById('card2Label').innerText = 'Disclosed Award Pool';
+                document.getElementById('card2Sub').innerHTML = 'Benchmark Volume: <span class="font-bold text-slate-700" id="statTotalCrores">' + totalCroresStr + '</span>';
+                document.getElementById('card3Label').innerText = 'National Coverage';
+                document.getElementById('statTopWinner').innerText = '28 States & 8 UTs';
+                document.getElementById('statTopWinnerWins').innerText = 'Central Ministries, PSUs & States';
+                document.getElementById('card4Label').innerText = 'Data Freshness';
+                document.getElementById('crawlerLiveStatus').innerText = 'Live & Verified';
+                document.getElementById('card4Sub').innerText = 'Updated continuously';
             } else if (masterMode === 'closed') {
-                document.getElementById('card1Label').innerText = 'Closed Tenders Archive';
-                document.getElementById('card1Sub').innerHTML = 'Past Closing Dates: <span class="font-bold text-rose-700">Auto-Archived</span>';
-                document.getElementById('card2Label').innerText = 'Archive Retention';
-                document.getElementById('card2Sub').innerHTML = 'Historical Reference: <span class="font-bold text-slate-700">100% Preserved</span>';
-                document.getElementById('card3Label').innerText = 'Archive Scope';
-                document.getElementById('statTopWinner').innerText = 'Closed / Expired';
-                document.getElementById('statTopWinnerWins').innerText = 'Central Ministries, State Govts & PSUs';
-                document.getElementById('card4Label').innerText = 'Auto-Archival Engine';
-                document.getElementById('card4Sub').innerText = 'Expired tenders automatically move here';
+                document.getElementById('card1Label').innerText = 'Closed Archive';
+                document.getElementById('card1Sub').innerHTML = 'Status: <span class="font-bold text-rose-700">Bidding Closed</span>';
+                document.getElementById('card2Label').innerText = 'Historical Reference';
+                document.getElementById('card2Sub').innerHTML = 'Retention: <span class="font-bold text-slate-700">Full Specs Preserved</span>';
+                document.getElementById('card3Label').innerText = 'Coverage';
+                document.getElementById('statTopWinner').innerText = 'Pan-India Archive';
+                document.getElementById('statTopWinnerWins').innerText = 'Central & State Departments';
+                document.getElementById('card4Label').innerText = 'Archive Sync';
+                document.getElementById('crawlerLiveStatus').innerText = 'Auto-Indexed';
+                document.getElementById('card4Sub').innerText = 'Past deadlines preserved';
             } else {
                 document.getElementById('card1Label').innerText = 'Awarded Contracts';
-                document.getElementById('card1Sub').innerHTML = 'Portals: <span class="font-bold text-slate-700">Central Ministries, PSUs & State Govts</span>';
-                document.getElementById('card2Label').innerText = 'Disclosed Award Value';
-                document.getElementById('card2Sub').innerHTML = 'Crores: <span class="font-bold text-slate-700" id="statTotalCrores">' + totalCroresStr + '</span>';
-                document.getElementById('card3Label').innerText = 'Top Winning Contractor';
-                document.getElementById('card4Label').innerText = 'Awarded Intelligence Engine';
-                document.getElementById('card4Sub').innerText = 'Multi-Source Intelligence Operational';
+                document.getElementById('card1Sub').innerHTML = 'Coverage: <span class="font-bold text-slate-700">Ministries, PSUs &amp; States</span>';
+                document.getElementById('card2Label').innerText = 'Disclosed Value';
+                document.getElementById('card2Sub').innerHTML = 'Total: <span class="font-bold text-slate-700" id="statTotalCrores">' + totalCroresStr + '</span>';
+                document.getElementById('card3Label').innerText = 'Top Winning Firm';
+                document.getElementById('card4Label').innerText = 'Rate Intelligence';
+                document.getElementById('crawlerLiveStatus').innerText = 'L1 Benchmarks Active';
+                document.getElementById('card4Sub').innerText = 'Verified award disclosures';
             }
         }
 
@@ -3667,9 +3630,19 @@ function switchTab(tab) {
                 }
             }
 
-            if (data.crawler_status && data.crawler_status.status) {
-                setTxt('crawlerLiveStatus', data.crawler_status.status);
+            // Keep Card 4 displaying clean customer-facing freshness (never raw internal "idle")
+            if (masterMode === 'live') {
+                setTxt('crawlerLiveStatus', 'Live & Verified');
+            } else if (masterMode === 'closed') {
+                setTxt('crawlerLiveStatus', 'Auto-Indexed');
+            } else {
+                setTxt('crawlerLiveStatus', 'L1 Benchmarks Active');
             }
+            // Keep hero & showcase pipeline value synced dynamically
+            const crLakh = (Number(crVal) / 100000).toFixed(2);
+            setTxt('heroPipelineValue', `₹ ${crLakh}L Cr`);
+            setTxt('dualLivePipelineVal', `₹ ${Number(crVal).toLocaleString('en-IN', { maximumFractionDigits: 0 })} Cr`);
+            setTxt('sectorActivePipelineVal', `₹ ${Number(crVal).toLocaleString('en-IN', { maximumFractionDigits: 0 })} Cr`);
         }
 
         function hydrateStatsFromCache() {
@@ -6150,7 +6123,12 @@ function switchTab(tab) {
                     try {
                         const data = JSON.parse(e.data);
                         if (data.type === 'status' && data.data) {
-                            document.getElementById('crawlerLiveStatus').innerText = data.data.status || 'Active';
+                            const statusEl = document.getElementById('crawlerLiveStatus');
+                            if (statusEl) {
+                                statusEl.innerText = masterMode === 'live'
+                                    ? 'Live & Verified'
+                                    : (masterMode === 'closed' ? 'Auto-Indexed' : 'L1 Benchmarks Active');
+                            }
                         }
                     } catch(err) {}
                 };
