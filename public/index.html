@@ -660,21 +660,8 @@
                     </div>
                 </div>
 
-                <!-- Action Controls in Header (Desktop/Tablet) -->
+                <!-- Action Controls in Header (Desktop/Tablet — User-Safe Actions Only) -->
                 <div class="hidden md:flex flex-wrap items-center gap-2.5">
-                    <div class="flex items-center bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-1.5 shadow-inner">
-                        <label for="crawlerTargetSelect" class="text-[11px] font-bold text-slate-400 mr-2 flex items-center gap-1">
-                            <i class="fa-solid fa-database text-emerald-400"></i> Source:
-                        </label>
-                        <select id="crawlerTargetSelect" class="bg-slate-900 text-xs text-white font-bold focus:outline-none cursor-pointer rounded-md px-1 py-0.5">
-                            <!-- Dynamically populated according to active master mode -->
-                        </select>
-                    </div>
-
-                    <button id="btnRunActiveCrawler" onclick="triggerCurrentCrawler()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2 rounded-xl shadow-lg transition duration-150 flex items-center space-x-2 text-xs sm:text-sm border border-emerald-400/30">
-                        <i class="fa-solid fa-play" id="crawlIcon"></i>
-                        <span id="crawlBtnText">Sync Database</span>
-                    </button>
                     <button id="btnExportCSV" onclick="exportCSV()" class="bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3.5 py-2 rounded-xl transition duration-150 flex items-center space-x-2 text-xs sm:text-sm border border-slate-600 shadow">
                         <i class="fa-solid fa-file-csv text-emerald-400"></i>
                         <span>Export CSV</span>
@@ -3288,8 +3275,8 @@
                 liveSubTabs.classList.remove('hidden');
                 awardedPills.classList.add('hidden');
                 if (stPills) stPills.classList.add('hidden');
-                targetSelect.innerHTML = LIVE_CRAWLER_OPTIONS;
-                crawlBtnText.innerText = 'Sync Live Database';
+                if (targetSelect) targetSelect.innerHTML = LIVE_CRAWLER_OPTIONS;
+                if (crawlBtnText) crawlBtnText.innerText = 'Sync Live Database';
 
                 // Switch to active live tab
                 if (currentTab === 'awarded' || currentTab === 'igmk' || currentTab === 'closed') {
@@ -3305,8 +3292,8 @@
                 liveSubTabs.classList.add('hidden');
                 awardedPills.classList.add('hidden');
                 if (stPills) stPills.classList.add('hidden');
-                targetSelect.innerHTML = LIVE_CRAWLER_OPTIONS;
-                crawlBtnText.innerText = 'Sync Live Database';
+                if (targetSelect) targetSelect.innerHTML = LIVE_CRAWLER_OPTIONS;
+                if (crawlBtnText) crawlBtnText.innerText = 'Sync Live Database';
 
                 currentTab = 'closed';
             } else {
@@ -3319,8 +3306,8 @@
                 liveSubTabs.classList.add('hidden');
                 awardedPills.classList.remove('hidden');
                 if (stPills) stPills.classList.remove('hidden');
-                targetSelect.innerHTML = AWARDED_CRAWLER_OPTIONS;
-                crawlBtnText.innerText = 'Sync Awarded Database';
+                if (targetSelect) targetSelect.innerHTML = AWARDED_CRAWLER_OPTIONS;
+                if (crawlBtnText) crawlBtnText.innerText = 'Sync Awarded Database';
 
                 currentTab = 'awarded';
             }
@@ -4512,13 +4499,14 @@ function switchTab(tab) {
             }, 300);
         }
 
-        // Trigger crawler from dropdown
+        // Trigger crawler from dropdown (Admin-only)
         async function triggerCurrentCrawler() {
             const sel = document.getElementById('crawlerTargetSelect');
-            const target = sel.value;
             const btn = document.getElementById('btnRunActiveCrawler');
             const icon = document.getElementById('crawlIcon');
             const txt = document.getElementById('crawlBtnText');
+            if (!sel || !btn || !icon || !txt) return;
+            const target = sel.value;
 
             icon.className = 'fa-solid fa-circle-notch fa-spin';
             txt.innerText = 'Starting...';
