@@ -785,39 +785,71 @@ function getLatestClosedTenders(maxItems = RAM_FRONT_LIMIT) {
     const seen = new Set();
     if (fs.existsSync(EXPIRED_ARCHIVE_DB) && currentSize > 0) {
         try {
-            const readBytes = Math.min(currentSize, 15 * 1024 * 1024);
-            const startPos = currentSize - readBytes;
-            const buf = Buffer.alloc(readBytes);
             const fd = fs.openSync(EXPIRED_ARCHIVE_DB, 'r');
-            fs.readSync(fd, buf, 0, readBytes, startPos);
-            fs.closeSync(fd);
+            const readSegment = (startPos, byteLen, maxTake) => {
+                if (byteLen <= 0) return;
+                const buf = Buffer.alloc(byteLen);
+                fs.readSync(fd, buf, 0, byteLen, startPos);
+                const lines = buf.toString('utf8').split('\n');
+                if (startPos > 0 && lines.length > 0) lines.shift();
+                if (startPos + byteLen < currentSize && lines.length > 0) lines.pop();
+                let taken = 0;
+                for (let i = lines.length - 1; i >= 0 && taken < maxTake; i--) {
+                    const l = lines[i].trim();
+                    if (!l) continue;
+                    try {
+                        const t = JSON.parse(l);
+                        const id = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim();
+                        if (id && !seen.has(id)) {
+                            seen.add(id);
+                            enrichOfficialUrls(t, false);
+                            t.tender_status = 'CLOSED';
+                            t._is_closed = true;
+                            t._date_ms = parseDateMs(t.closing_date || t.bid_submission_end_date || t.published_date || t._archived_at || 0);
+                            items.push(t);
+                            taken++;
+                        }
+                    } catch (e) {}
+                }
+            };
 
-            const lines = buf.toString('utf8').split('\n');
-            if (startPos > 0 && lines.length > 0) lines.shift();
+            // 1. Read newest tail (~12 MB) to capture freshest expired tenders (including recent rich ones)
+            const tailBytes = Math.min(currentSize, 12 * 1024 * 1024);
+            readSegment(currentSize - tailBytes, tailBytes, Math.floor(maxItems * 0.65));
 
-            for (let i = lines.length - 1; i >= 0 && items.length < maxItems; i--) {
-                const l = lines[i].trim();
-                if (!l) continue;
-                try {
-                    const t = JSON.parse(l);
-                    const id = String(t.tender_id || t.gov_tender_id || t.tender_ref || '').trim();
-                    if (id && !seen.has(id)) {
-                        seen.add(id);
-                        enrichOfficialUrls(t, false);
-                        t.tender_status = 'CLOSED';
-                        t._is_closed = true;
-                        t._date_ms = parseDateMs(t.closing_date || t.bid_submission_end_date || t.published_date || t._archived_at || 0);
-                        items.push(t);
-                    }
-                } catch (e) {}
+            // 2. Also sample rich historical segment (~6 MB at 55% offset) where 80%+ records have full Est Value + EMD + Fee
+            if (currentSize > 24 * 1024 * 1024) {
+                const midOffset = Math.floor(currentSize * 0.55);
+                const midBytes = Math.min(6 * 1024 * 1024, currentSize - tailBytes - midOffset);
+                if (midBytes > 64 * 1024) {
+                    readSegment(midOffset, midBytes, Math.floor(maxItems * 0.65));
+                }
             }
+            fs.closeSync(fd);
         } catch (e) {
-            console.error('Error reading closed archive tail:', e.message);
+            console.error('Error reading closed archive segments:', e.message);
         }
     }
 
-    items.sort((a, b) => (b._date_ms || 0) - (a._date_ms || 0));
-    latestClosedCache = items.slice(0, maxItems);
+    // Prioritize rich full-detail closed tenders (Est Value + EMD + Fee) on Page 1 onwards, zero deletion!
+    const closedRichnessTier = (t) => {
+        const est = parseFloat(String(t.estimate_value || '').replace(/[^\d.]/g, '')) || 0;
+        const emd = parseFloat(String(t.emd_amount || '').replace(/[^\d.]/g, '')) || 0;
+        const fee = parseFloat(String(t.tender_fee || '').replace(/[^\d.]/g, '')) || 0;
+        if (est > 0 && (emd > 0 || fee > 0)) return 4;
+        if (est > 0) return 3;
+        if (emd > 0 || t._deep_enriched) return 2;
+        if (fee > 0) return 1;
+        return 0;
+    };
+    items.sort((a, b) => {
+        const tierDiff = closedRichnessTier(b) - closedRichnessTier(a);
+        if (tierDiff !== 0) return tierDiff;
+        return (b._date_ms || 0) - (a._date_ms || 0);
+    });
+    const richClosed = items.filter(t => closedRichnessTier(t) >= 2);
+    const restClosed = items.filter(t => closedRichnessTier(t) < 2);
+    latestClosedCache = balanceDiversity(richClosed, 2).concat(restClosed).slice(0, maxItems);
     latestClosedMap.clear();
     for (const t of latestClosedCache) {
         if (t.tender_id) latestClosedMap.set(String(t.tender_id).toLowerCase(), t);

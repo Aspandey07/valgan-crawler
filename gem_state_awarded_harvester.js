@@ -17,9 +17,9 @@ const storage = require('./storage');
 const fs = require('fs');
 const path = require('path');
 
-const CONCURRENCY = 1; // Sequential 1x with automatic session recovery = near 100% real ₹ value & winner capture!
+const CONCURRENCY = 2; // Safe 2x polite concurrency inside single browser = ~2x awarded capture while keeping 1-vCPU low!
 const MAX_TARGET_MS = 3.5 * 60 * 1000; // 3.5 minutes max per target per pass
-const MAX_PAGES_PER_PASS = 6; // Up to 60 fully enriched tenders per target before rotating politely
+const MAX_PAGES_PER_PASS = 8; // Up to 80 fully enriched tenders per target before rotating politely
 const jitterSleep = (minMs, maxMs) => new Promise(r => setTimeout(r, minMs + Math.floor(Math.random() * (maxMs - minMs))));
 let consecutiveRateLimits = 0;
 let consecutiveTransientErrors = 0;
